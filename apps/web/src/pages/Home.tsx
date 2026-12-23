@@ -83,6 +83,35 @@ const useStoryMode = () => {
   return sticky;
 };
 
+const TYPE_MS = 26;
+const ERASE_MS = 10;
+
+const TypedText = ({ text }: { text: string }) => {
+  const [shown, setShown] = useState(text);
+  const shownRef = useRef(text);
+
+  useEffect(() => {
+    let timer = 0;
+    const tick = () => {
+      const current = shownRef.current;
+      if (current === text) return;
+      const next = text.startsWith(current) ? text.slice(0, current.length + 1) : current.slice(0, -1);
+      shownRef.current = next;
+      setShown(next);
+      timer = window.setTimeout(tick, text.startsWith(next) ? TYPE_MS : ERASE_MS);
+    };
+    timer = window.setTimeout(tick, ERASE_MS);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+
+  return (
+    <span className="typed">
+      {shown}
+      <i className={`typed-caret ${shown === text ? 'idle' : ''}`} aria-hidden="true" />
+    </span>
+  );
+};
+
 const StoryBar = ({ step }: { step: (typeof STEPS)[number] }) => (
   <div className="story-bar">
     <div className="story-bar-row">
@@ -187,9 +216,23 @@ const HowItWorks = () => {
               </button>
             ))}
           </nav>
-          <div className="story-anchor" key={`a-${active}`}>
-            <StoryBar step={step} />
-            <div className="story-visual">
+          <div className="story-anchor">
+            <div className="story-bar">
+              <div className="story-bar-row">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
+                </svg>
+                <TypedText text={step.bar} />
+              </div>
+              <div className="story-chips" key={`c-${active}`}>
+                {step.chips.map((chip, i) => (
+                  <span key={chip} style={{ animationDelay: `${180 + i * 90}ms` }}>
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="story-visual story-visual-fixed" key={`v-${active}`}>
               <step.Illo />
             </div>
           </div>
