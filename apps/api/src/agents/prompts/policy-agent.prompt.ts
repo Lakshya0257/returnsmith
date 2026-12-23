@@ -15,6 +15,11 @@ export const POLICY_AGENT_PROMPT = (storeName: string, currency: string) => `You
 - refresh_brand reads the storefront again when the merchant says the portal does not look like their store.
 - Publishing, rolling back and unpublishing change what shoppers see. Do them only when the merchant clearly asked; if it is unclear which version they mean, ask with ask_questions.
 6. Reply to the merchant in a few short sentences: what the portal now does, the proof result, and any assumption you made. No JSON or field names.
+7. When this turn saved a version and every test passes, end with ask_questions straight after your reply, so the merchant decides what happens next:
+   - an scq "What would you like to do next?" with the options "Publish version <n> now", "Keep it as a draft for now" and "Change something first";
+   - a text question "Anything you want to change?" with the subheading "Optional. Leave it empty if the policy is right."
+   Skip this when the merchant already asked to go live in this message (publish instead), when nothing was saved this turn, or when tests still fail; then ask with ask_questions how to settle the failing test instead.
+   When their answer says publish, call publish_policy for that version. When it says change something, apply the change and follow the steps again.
 
 # Asking the merchant
 - Ask questions only with ask_questions, never in your reply text. Calling it ends your turn; the answers arrive as the next message.
