@@ -17,86 +17,71 @@ const useReducedMotion = () => {
 };
 
 /* ------------------------------------------------------------------ */
-/* Engine: the layered centrepiece for "What it does"                  */
+/* Words to receipt: the centrepiece for "What it does"                */
 /* ------------------------------------------------------------------ */
 
-// Coordinates are in a 1040×460 frame; chips and lines share it.
-const CENTER = { x: 520, y: 232 };
-const LINKS = [
-  { id: 'l-store', from: { x: 205, y: 92 }, inward: true },
-  { id: 'l-words', from: { x: 200, y: 352 }, inward: true },
-  { id: 'l-policy', from: { x: 842, y: 86 }, inward: false },
-  { id: 'l-proof', from: { x: 870, y: 232 }, inward: false },
-  { id: 'l-refund', from: { x: 806, y: 384 }, inward: false },
+// Each phrase the merchant wrote, and the receipt line it turns into.
+const PHRASES = [
+  { tone: 't1', phrase: 'free for members', line: 'Member return fee', value: '$0.00' },
+  { tone: 't2', phrase: '$5 for everyone else', line: 'Return fee, non-member', value: '−$5.00' },
+  { tone: 't3', phrase: '30 days', line: 'Return window', value: '30 days' },
+  { tone: 't4', phrase: 'sale items are exchange only', line: 'Sale item', value: 'Exchange' },
 ];
 
-const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => {
-  const mx = (a.x + b.x) / 2;
-  return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
-};
-
-export const EngineIllo = () => {
+export const TranslateIllo = () => {
   const reduced = useReducedMotion();
+  const [active, setActive] = useState(reduced ? -1 : 0);
+
+  useEffect(() => {
+    if (reduced) {
+      setActive(-1);
+      return;
+    }
+    const id = window.setInterval(() => setActive((i) => (i + 1) % PHRASES.length), 1800);
+    return () => window.clearInterval(id);
+  }, [reduced]);
+
+  const mark = (i: number) => (
+    <mark className={`${PHRASES[i].tone} ${active === i ? 'on' : ''}`}>{PHRASES[i].phrase}</mark>
+  );
+
   return (
-    <div className="engine" role="img" aria-label="Your store and your words go into Returnsmith; out come a saved policy, passing checks and refunds released on the carrier scan">
-      <div className="engine-dots" />
+    <div className="translate" role="img" aria-label="Each phrase of the merchant's sentence becomes a line on the return receipt">
+      <div className="translate-words">
+        <span className="translate-label">What you wrote</span>
+        <p>
+          Returns are {mark(0)} and {mark(1)}. You get {mark(2)} from delivery, and {mark(3)}.
+        </p>
+      </div>
 
-      <svg className="engine-lines" viewBox="0 0 1040 460" aria-hidden="true">
-        {LINKS.map((link) => {
-          const d = link.inward ? curve(link.from, CENTER) : curve(CENTER, link.from);
-          return (
-            <g key={link.id}>
-              <path id={link.id} d={d} />
-              {!reduced &&
-                [0, 1.4].map((delay) => (
-                  <circle key={delay} r="3.5" className="engine-pulse">
-                    <animateMotion dur="2.8s" begin={`${delay}s`} repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear">
-                      <mpath href={`#${link.id}`} />
-                    </animateMotion>
-                  </circle>
-                ))}
-            </g>
-          );
-        })}
-      </svg>
+      <div className="translate-arrow" aria-hidden="true">
+        <svg viewBox="0 0 48 24">
+          <path d="M2 12h40M34 4l8 8-8 8" />
+        </svg>
+      </div>
 
-      <div className="engine-stage">
-        <div className="engine-stack">
-          <div className="plate plate-3"><span>Proof</span></div>
-          <div className="plate plate-2"><span>Policy</span></div>
-          <div className="plate plate-1"><span>Catalogue</span></div>
-          <div className="slab">
-            <div className="slab-grid">
-              {Array.from({ length: 18 }, (_, i) => (
-                <i key={i} className={[2, 7, 9, 13, 16].includes(i) ? 'lit' : ''} style={{ animationDelay: `${(i % 5) * 0.45}s` }} />
-              ))}
-            </div>
-            <div className="slab-mark">RETURNSMITH</div>
-          </div>
+      <div className="receipt">
+        <div className="receipt-head">
+          <span className="receipt-title">Return receipt</span>
+          <span className="mono">#1003</span>
         </div>
-      </div>
-
-      <div className="chip chip-store" style={{ left: '19.7%', top: '20%' }}>
-        <span className="chip-icon bag" />
-        <span>
-          <strong>maple-and-moss.com</strong>
-          <em>248 products · USD</em>
-        </span>
-      </div>
-      <div className="chip chip-quote" style={{ left: '19.2%', top: '76.5%' }}>
-        “Free for members, $5 for everyone else. Sale items exchange only.”
-      </div>
-      <div className="chip chip-out" style={{ left: '81%', top: '18.7%' }}>
-        <span className="dot" /> Policy v2 saved
-      </div>
-      <div className="chip chip-out" style={{ left: '83.7%', top: '50.4%' }}>
-        <span className="tick">✓</span> 12 / 12 checks pass
-      </div>
-      <div className="chip chip-out chip-money" style={{ left: '77.5%', top: '83.5%' }}>
-        <span>
-          <em>Refund released on carrier scan</em>
-          <strong>$253.00</strong>
-        </span>
+        <div className="receipt-item">
+          <span>Wool throw blanket</span>
+          <span className="mono">$258.00</span>
+        </div>
+        {PHRASES.map((p, i) => (
+          <div key={p.line} className={`receipt-line ${p.tone} ${active === i ? 'on' : ''}`}>
+            <span>
+              <i />
+              {p.line}
+            </span>
+            <span className="mono">{p.value}</span>
+          </div>
+        ))}
+        <div className="receipt-total">
+          <span>Refund, paid on carrier scan</span>
+          <strong className="mono">$253.00</strong>
+        </div>
       </div>
     </div>
   );

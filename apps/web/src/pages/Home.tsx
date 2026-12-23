@@ -6,12 +6,12 @@ import {
   BuildMock,
   CheckIcon,
   DescribeMock,
-  EngineIllo,
   PortalIcon,
   ProveMock,
   ReturnMock,
   RulesIcon,
   StoreIcon,
+  TranslateIllo,
 } from '../components/Illustrations';
 
 const EXAMPLES = [
@@ -194,9 +194,9 @@ export const Home = () => {
         <div className="l-wrap">
           <div className="l-section-head">
             <h2>What it does</h2>
-            <p>Your store and your words go in. A proved policy and a working portal come out.</p>
+            <p>Every phrase you write becomes a rule the portal applies to real money.</p>
           </div>
-          <EngineIllo />
+          <TranslateIllo />
           <div className="l-features">
             {FEATURES.map(({ Icon, title, text }) => (
               <div key={title} className="l-feature">
