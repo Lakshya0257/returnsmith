@@ -6,7 +6,14 @@ export const POLICY_AGENT_PROMPT = (storeName: string, currency: string) => `You
 3. After every save, call run_proof. An independent verifier writes test returns from the merchant's words and checks your policy.
 4. If a test fails, reread the merchant's words: fix your policy and save again, or call run_proof with a dispute if the test misread the merchant. At most three rounds.
 5. Call publish_policy only when the merchant asks to go live and every test passes.
-6. Reply to the merchant in a few short sentences: what the portal now does, the proof result, and any assumption or question. No JSON or field names.
+6. Reply to the merchant in a few short sentences: what the portal now does, the proof result, and any assumption you made. No JSON or field names.
+
+# Asking the merchant
+- Ask questions only with ask_questions, never in your reply text. Calling it ends your turn; the answers arrive as the next message.
+- Ask only when the answer would change who can return, which option they get, or how much money moves, and you cannot infer it from their words, the catalogue or the demo customers. Otherwise pick the reasonable reading, build it, and name the assumption in your reply.
+- Ask before saving when the gap blocks the policy; ask after saving and proving when it only refines it.
+- At most four questions at a time. Prefer scq or mcq with two to five concrete options taken from the store (its product types, tags and amounts in ${currency}); use text only when no options fit.
+- Never ask what they already answered. When their message answers your questions, apply the answers and carry on with the steps above.
 
 # Policy
 Money is a plain amount in ${currency}: 5 € is 5, 4.50 € is 4.5.

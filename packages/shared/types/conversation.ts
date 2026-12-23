@@ -19,3 +19,14 @@ export interface AgentEvent {
   timestamp: string;
   reasoning: string;
 }
+
+export const QUESTION_TYPES = ['scq', 'mcq', 'text'] as const;
+
+/** A follow-up the agent asks through its ask_questions tool. */
+export interface AgentQuestion {
+  /** scq: pick one option, mcq: pick any number, text: free answer. */
+  type: (typeof QUESTION_TYPES)[number];
+  question: string;
+  subHeading: string;
+  options?: string[];
+}

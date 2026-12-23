@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { stepCountIs, streamText, type ModelMessage } from 'ai';
+import { hasToolCall, stepCountIs, streamText, type ModelMessage } from 'ai';
 import { model, providerOptions } from '@/agents/llm';
 import { conversation } from '@/agents/conversation';
 import { streamToSocket } from '@/agents/stream-handler';
@@ -30,7 +30,8 @@ export const policyAgent = {
         instructions: POLICY_AGENT_PROMPT(store.brand.name, store.currency),
         messages: await conversation.history(storeId, 'policy'),
         tools: createPolicyTools(storeId),
-        stopWhen: stepCountIs(MAX_STEPS),
+        // Asking the merchant ends the turn; their answers come as the next message.
+        stopWhen: [stepCountIs(MAX_STEPS), hasToolCall('ask_questions')],
         providerOptions,
       });
 

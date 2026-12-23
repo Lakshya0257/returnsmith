@@ -1,5 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
+import { QUESTION_TYPES } from '@shared/types';
 import { dataSource } from '@/config/database';
 import { Order, type Store } from '@/entities';
 import { storeService } from '@/services/store.service';
@@ -68,6 +69,29 @@ export const createPolicyTools = (storeId: string) => ({
         failed: proof.failed,
         failures: proof.results.filter((r) => !r.passed).map((r) => ({ ...r.scenario, actual: r.actual })),
       };
+    },
+  }),
+
+  ask_questions: tool({
+    description:
+      'The only way to ask the merchant anything. Shows them a short questionnaire in the chat. Use it only when their words leave a gap that would change who can return or how much money moves. Your turn ends here: their answers arrive as the next message.',
+    inputSchema: z.object({
+      questions: z
+        .array(
+          z.object({
+            type: z.enum(QUESTION_TYPES).describe('scq: pick one option, mcq: pick any number of options, text: a free answer'),
+            question: z.string().describe('One short question in plain words'),
+            subHeading: z.string().describe('One line on why it matters for the portal or the money'),
+            options: z.array(z.string()).optional().describe('Two to five concrete answers; required for scq and mcq'),
+          }),
+        )
+        .min(1)
+        .max(4),
+    }),
+    execute: async ({ questions }) => {
+      const missing = questions.filter((q) => q.type !== 'text' && (!q.options || q.options.length < 2));
+      if (missing.length) return { shown: false, error: `Give at least two options for: ${missing.map((q) => q.question).join('; ')}` };
+      return { shown: true, note: 'The merchant sees these questions now. Stop and wait for their answers in the next message.' };
     },
   }),
 
