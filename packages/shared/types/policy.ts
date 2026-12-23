@@ -25,6 +25,8 @@ export interface Rule {
   when: Condition[];
   effect: 'deny' | 'exchange_only' | 'fee' | 'window';
   message: string | null;
+  /** flat: an amount in the store currency. percent: a share of what was paid. Missing means flat. */
+  feeType?: 'flat' | 'percent' | null;
   fee: number | null;
   feePer: 'item' | 'return' | null;
   windowDays: number | null;

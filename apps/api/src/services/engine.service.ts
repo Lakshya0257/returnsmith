@@ -79,6 +79,24 @@ const quoteLine = (policy: Policy, ctx: QuoteContext, line: QuoteLine): LineQuot
   return { lineId: line.lineId, title: line.title, quantity: line.quantity, resolution: line.resolution, amount: line.amount, allowed, blockedReason };
 };
 
+/** A percentage of an amount in cents, in integer basis points, rounded half up. */
+export const percentOfCents = (cents: number, percent: number) => {
+  const basisPoints = Math.round(percent * 100);
+  return Math.floor((cents * basisPoints + 5_000) / 10_000);
+};
+
+const feeCentsFor = (rule: Rule, hit: QuoteLine[]) => {
+  const fee = rule.fee ?? 0;
+  if (rule.feeType === 'percent') {
+    // Per item: a share of each matching line, rounded per line. Per return: a share of their total, rounded once.
+    return rule.feePer === 'item'
+      ? hit.reduce((total, line) => total + percentOfCents(toCents(line.amount), fee), 0)
+      : percentOfCents(hit.reduce((total, line) => total + toCents(line.amount), 0), fee);
+  }
+  const unit = toCents(fee);
+  return rule.feePer === 'item' ? unit * hit.reduce((count, l) => count + l.quantity, 0) : unit;
+};
+
 const quoteReturn = (policy: Policy, ctx: QuoteContext): ReturnQuote => {
   const lines = ctx.lines.map((line) => quoteLine(policy, ctx, line));
   const eligible = ctx.lines.filter((_, i) => !lines[i].blockedReason);
@@ -87,9 +105,8 @@ const quoteReturn = (policy: Policy, ctx: QuoteContext): ReturnQuote => {
   const feeCents = rules(policy, 'fee').flatMap((rule) => {
     const hit = eligible.filter((line) => matches(rule, ctx, line));
     if (!hit.length || !rule.fee) return [];
-    const unit = toCents(rule.fee);
-    const cents = rule.feePer === 'item' ? unit * hit.reduce((count, l) => count + l.quantity, 0) : unit;
-    return [{ label: rule.description, cents }];
+    const cents = feeCentsFor(rule, hit);
+    return cents > 0 ? [{ label: rule.description, cents }] : [];
   });
 
   const refundableCents = eligible.filter((l) => l.resolution === 'refund').reduce((total, l) => total + toCents(l.amount), 0);

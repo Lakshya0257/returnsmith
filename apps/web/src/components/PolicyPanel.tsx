@@ -26,7 +26,13 @@ const conditionText = (c: Condition) =>
 const EFFECTS: Record<Rule['effect'], { tone: string; text: (rule: Rule, currency: string) => string }> = {
   deny: { tone: 'red', text: () => 'Not returnable' },
   exchange_only: { tone: 'amber', text: () => 'Exchange only' },
-  fee: { tone: 'blue', text: (rule, currency) => `${money(rule.fee ?? 0, currency)} per ${rule.feePer ?? 'return'}` },
+  fee: {
+    tone: 'blue',
+    text: (rule, currency) =>
+      rule.feeType === 'percent'
+        ? `${rule.fee ?? 0}% of ${rule.feePer === 'item' ? 'each item' : 'the return'}`
+        : `${money(rule.fee ?? 0, currency)} per ${rule.feePer ?? 'return'}`,
+  },
   window: { tone: 'green', text: (rule) => `${rule.windowDays} days` },
 };
 
