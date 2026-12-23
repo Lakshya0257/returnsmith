@@ -31,5 +31,10 @@ export const storeControllers = () => {
     return void responseLib.sendResponse(res, store, null, 200);
   });
 
-  return { createStore, getStores, getStore, getConversation, publishVersion };
+  const refreshBrand = asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
+    const store = await storeService().refreshBrand(req.params.id);
+    return void responseLib.sendResponse(res, store, null, 200);
+  });
+
+  return { createStore, getStores, getStore, getConversation, publishVersion, refreshBrand };
 };

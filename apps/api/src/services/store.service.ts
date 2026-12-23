@@ -73,5 +73,17 @@ export const storeService = () => {
 
   const saveStore = (store: Store) => storeRepo().save(store);
 
-  return { toResponse, findById, findBySlug, createStore, getStores, getStore, publishVersion, saveStore };
+  /** Reads the storefront again for its logo, colours, fonts and product links. */
+  const refreshBrand = async (id: string) => {
+    const store = await findById(id);
+    const { brand, signals, products } = await shopifyService().importStore(store.url);
+    store.brand = await brandAgent.pick(signals, brand);
+    store.products = products;
+    const response = toResponse(await storeRepo().save(store));
+    await demoDataService().linkProducts(id, products);
+    emitter.storeUpdated(response);
+    return response;
+  };
+
+  return { toResponse, findById, findBySlug, createStore, getStores, getStore, publishVersion, saveStore, refreshBrand };
 };

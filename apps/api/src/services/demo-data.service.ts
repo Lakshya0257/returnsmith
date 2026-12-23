@@ -48,6 +48,7 @@ export const demoDataService = () => {
         price: p.price,
         paid: round(gross[i] - shares[i]),
         onSale: isOnSale(p),
+        productUrl: p.url ?? null,
       }));
       const customer = CUSTOMERS[plan.customer];
       return orderRepo().create({
@@ -74,5 +75,13 @@ export const demoDataService = () => {
     await orderRepo().save(rows);
   };
 
-  return { seedOrders, addMissingTags };
+  /** Points existing order lines at their product pages, matched by title. */
+  const linkProducts = async (storeId: string, products: Product[]) => {
+    const urls = new Map(products.map((p) => [p.title, p.url ?? null]));
+    const rows = await orderRepo().findBy({ storeId });
+    for (const order of rows) order.lines = order.lines.map((line) => ({ ...line, productUrl: urls.get(line.title) ?? line.productUrl ?? null }));
+    await orderRepo().save(rows);
+  };
+
+  return { seedOrders, addMissingTags, linkProducts };
 };

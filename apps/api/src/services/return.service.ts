@@ -88,7 +88,7 @@ export const returnService = () => {
     const orders = await orderRepo().find({ where: { storeId: store.id }, order: { name: 'ASC' } });
     const returns = await returnRepo().find({ where: { storeId: store.id }, order: { createdAt: 'DESC' } });
     return {
-      store: { id: store.id, slug: store.slug, brand: store.brand, currency: store.currency },
+      store: { id: store.id, slug: store.slug, url: store.url, brand: store.brand, currency: store.currency },
       policy: active?.policy ?? null,
       preview: active?.preview ?? true,
       orders: await Promise.all(

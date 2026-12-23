@@ -20,9 +20,12 @@ export const brandAgent = {
         prompt: JSON.stringify(signals),
         output: Output.object({ schema: brandSchema }),
       });
+      const picked = output.logoUrl && signals.logoCandidates.includes(output.logoUrl) ? output.logoUrl : null;
       return {
+        ...fallback,
         name: output.name.trim() || fallback.name,
-        logoUrl: output.logoUrl && signals.logoCandidates.includes(output.logoUrl) ? output.logoUrl : null,
+        // A logo the theme marks as its header logo beats any guess.
+        logoUrl: signals.themeLogo ?? picked,
         color: /^#[0-9a-f]{6}$/i.test(output.color) ? output.color : fallback.color,
       };
     } catch {

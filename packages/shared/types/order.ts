@@ -9,6 +9,8 @@ export interface OrderLine {
   price: number;
   paid: number;
   onSale: boolean;
+  /** The product page on the storefront, to buy it again. */
+  productUrl?: string | null;
 }
 
 export interface Order {

@@ -12,6 +12,7 @@ export const storeRoutes = (): ExpressRouter => {
   router.get('/:id', controllers.getStore);
   router.get('/:id/conversation', controllers.getConversation);
   router.post('/:id/publish', validationMiddleware(PublishVersionDto), controllers.publishVersion);
+  router.post('/:id/refresh-brand', controllers.refreshBrand);
 
   return router;
 };
