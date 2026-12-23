@@ -4,6 +4,7 @@ import { QUESTION_TYPES } from '@shared/types';
 import { dataSource } from '@/config/database';
 import { Order, type Store } from '@/entities';
 import { storeService } from '@/services/store.service';
+import { returnService } from '@/services/return.service';
 import { proofService } from '@/services/proof.service';
 import { demoDataService } from '@/services/demo-data.service';
 import { policySchema } from '@/agents/schemas/policy.schema';
@@ -27,7 +28,18 @@ export const createPolicyTools = (storeId: string) => ({
     inputSchema: z.object({}),
     execute: async () => {
       const store = await storeService().findById(storeId);
-      return { ...(await storeFacts(store)), currentPolicy: store.versions.at(-1) ?? null, liveVersion: store.publishedVersion };
+      return {
+        ...(await storeFacts(store)),
+        currentPolicy: store.versions.at(-1) ?? null,
+        liveVersion: store.publishedVersion,
+        versions: store.versions.map((v) => ({
+          number: v.number,
+          live: v.number === store.publishedVersion,
+          savedAt: v.createdAt,
+          proof: v.proof ? { passed: v.proof.passed, failed: v.proof.failed } : null,
+          summary: v.policy.summary,
+        })),
+      };
     },
   }),
 
@@ -95,19 +107,73 @@ export const createPolicyTools = (storeId: string) => ({
     },
   }),
 
-  publish_policy: tool({
-    description: 'Make the latest version live. Only when the merchant asks to go live.',
-    inputSchema: z.object({}),
-    execute: async () => {
+  get_version: tool({
+    description: 'The full policy and proof result of one saved version, to compare versions or bring back an earlier rule.',
+    inputSchema: z.object({ version: z.number().int().min(1) }),
+    execute: async ({ version }) => {
       const store = await storeService().findById(storeId);
-      const latest = store.versions.at(-1);
-      if (!latest) return { published: false, reason: 'No policy yet' };
+      const found = store.versions.find((v) => v.number === version);
+      if (!found) return { error: `There is no version ${version}. Versions: ${store.versions.map((v) => v.number).join(', ') || 'none'}.` };
+      return {
+        number: found.number,
+        live: found.number === store.publishedVersion,
+        savedAt: found.createdAt,
+        policy: found.policy,
+        proof: found.proof ? { passed: found.proof.passed, failed: found.proof.failed } : null,
+      };
+    },
+  }),
+
+  publish_policy: tool({
+    description:
+      'Make a version live in the shopper portal: the latest by default, or an earlier one to roll back. Only when the merchant asks, and only for a version whose proof fully passes.',
+    inputSchema: z.object({ version: z.number().int().min(1).optional().describe('Leave out to publish the latest version') }),
+    execute: async ({ version }) => {
+      const store = await storeService().findById(storeId);
+      const target = version ? store.versions.find((v) => v.number === version) : store.versions.at(-1);
+      if (!target) return { published: false, reason: version ? `There is no version ${version}` : 'No policy yet' };
+      if (store.publishedVersion === target.number) return { published: true, version: target.number, note: 'Already live' };
       try {
-        await storeService().publishVersion(storeId, latest.number);
-        return { published: true, version: latest.number };
+        await storeService().publishVersion(storeId, target.number);
+        return { published: true, version: target.number, previousLive: store.publishedVersion };
       } catch (error) {
         return { published: false, reason: (error as Error).message };
       }
+    },
+  }),
+
+  unpublish_policy: tool({
+    description: 'Take the portal out of live mode. Shoppers then see the latest draft marked as a preview. Only when the merchant asks.',
+    inputSchema: z.object({}),
+    execute: async () => {
+      const store = await storeService().findById(storeId);
+      if (store.publishedVersion === null) return { unpublished: false, reason: 'Nothing is live' };
+      await storeService().unpublish(storeId);
+      return { unpublished: true, wasLive: store.publishedVersion };
+    },
+  }),
+
+  get_returns: tool({
+    description: 'Returns shoppers have made in the portal: counts by status, money refunded and charged, and the most recent ones.',
+    inputSchema: z.object({}),
+    execute: async () => returnService().summarize(storeId),
+  }),
+
+  refresh_brand: tool({
+    description: "Read the storefront again for its logo, colours and fonts, when the merchant says the portal does not look like their store. The workspace and portal switch to the result.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const store = await storeService().refreshBrand(storeId);
+      const { brand } = store;
+      return {
+        refreshed: true,
+        name: brand.name,
+        accent: brand.color,
+        text: brand.textColor ?? null,
+        surface: brand.surfaceColor ?? null,
+        logo: !!brand.logoUrl,
+        fonts: { body: brand.fonts?.body?.family ?? null, heading: brand.fonts?.heading?.family ?? null },
+      };
     },
   }),
 });

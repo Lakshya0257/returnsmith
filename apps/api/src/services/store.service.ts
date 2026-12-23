@@ -71,7 +71,18 @@ export const storeService = () => {
     const version = store.versions.find((v) => v.number === number);
     if (!version?.proof || version.proof.failed > 0) throw new HttpError(400, 'Only versions whose proof fully passes can go live');
     store.publishedVersion = number;
-    return toResponse(await storeRepo().save(store));
+    const response = toResponse(await storeRepo().save(store));
+    emitter.storeUpdated(response);
+    return response;
+  };
+
+  /** Takes the portal back to preview mode: shoppers see the latest draft marked as a preview. */
+  const unpublish = async (id: string) => {
+    const store = await findById(id);
+    store.publishedVersion = null;
+    const response = toResponse(await storeRepo().save(store));
+    emitter.storeUpdated(response);
+    return response;
   };
 
   const saveStore = (store: Store) => storeRepo().save(store);
@@ -90,5 +101,5 @@ export const storeService = () => {
     return response;
   };
 
-  return { toResponse, findById, findBySlug, createStore, getStores, getStore, publishVersion, saveStore, refreshBrand };
+  return { toResponse, findById, findBySlug, createStore, getStores, getStore, publishVersion, unpublish, saveStore, refreshBrand };
 };

@@ -143,5 +143,27 @@ export const returnService = () => {
     return response;
   };
 
-  return { getPortal, getQuote, createReturn, getReturn, recordCarrierEvent };
+  /** Every return for a store, with money totals added up in cents. */
+  const summarize = async (storeId: string) => {
+    const records = await returnRepo().find({ where: { storeId }, order: { createdAt: 'DESC' } });
+    const settled = records.filter((r) => r.settled);
+    return {
+      count: records.length,
+      byStatus: Object.fromEntries(STATUSES.map((status) => [status, records.filter((r) => r.status === status).length])),
+      refunded: sum(settled.map((r) => r.quote.refund)),
+      charged: sum(settled.map((r) => r.quote.charge)),
+      awaitingRefund: sum(records.filter((r) => !r.settled).map((r) => r.quote.refund)),
+      returns: records.slice(0, 20).map((r) => ({
+        order: r.orderName,
+        status: r.status,
+        settled: r.settled,
+        refund: r.quote.refund,
+        charge: r.quote.charge,
+        items: r.quote.lines.map((l) => `${l.title} (${l.resolution})`),
+        createdAt: r.createdAt.toISOString(),
+      })),
+    };
+  };
+
+  return { getPortal, getQuote, createReturn, getReturn, recordCarrierEvent, summarize };
 };
