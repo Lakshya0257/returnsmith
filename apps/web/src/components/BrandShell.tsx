@@ -1,62 +1,7 @@
 import { useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Brand, BrandFont } from '@shared/types';
-
-const FALLBACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-const isHex = (value: string | null | undefined): value is string => !!value && /^#[0-9a-f]{6}$/i.test(value);
-
-const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
-
-const inkOn = (hex: string) => (contrast(hex, '#ffffff') >= contrast(hex, '#111111') ? '#ffffff' : '#111111');
-
-/**
- * The portal's three colours. A pale brand colour is used as the surface tint
- * and never for text or icons, so every store stays readable.
- */
-const paletteFor = (brand: Brand) => {
-  const text = isHex(brand.textColor) && luminance(brand.textColor) < 0.2 ? brand.textColor : '#1c1c1c';
-  const readable = isHex(brand.color) && contrast(brand.color, '#ffffff') >= 3;
-  const accent = readable ? brand.color : text;
-  const paleBrand = isHex(brand.color) && !readable && luminance(brand.color) > 0.6 ? brand.color : null;
-  const surface = isHex(brand.surfaceColor) ? brand.surfaceColor : paleBrand;
-  return { text, accent, surface };
-};
-
-const hostname = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-};
-
-// Font names and URLs come from the store's own CSS, so they are checked
-// again here before they are written into a stylesheet.
-const safeFamily = (family: string) => family.replace(/[^\w \-]/g, '').trim();
-const safeSrc = (src: string) => (/^https:\/\/[^\s"'()\\]+$/.test(src) ? src : null);
-const safeToken = (value: string, fallback: string) => (/^[\w .%-]+$/.test(value) ? value : fallback);
-
-const faceCss = (font: BrandFont | null | undefined, alias: string) =>
-  (font?.faces ?? [])
-    .map((face) => {
-      const src = safeSrc(face.src);
-      if (!src) return '';
-      const format = face.format ? ` format("${safeToken(face.format, 'woff2')}")` : '';
-      return `@font-face{font-family:"${alias}";src:url("${src}")${format};font-weight:${safeToken(face.weight, '400')};font-style:${safeToken(face.style, 'normal')};font-display:swap}`;
-    })
-    .join('');
+import type { Brand } from '@shared/types';
+import { brandFonts, hostname, inkOn, paletteFor, safeSrc } from '../lib/brand';
 
 const DEFAULT_TITLE = 'Returnsmith';
 
@@ -86,11 +31,8 @@ interface Props {
 export const BrandShell = ({ brand, slug, storeUrl, notice, children }: Props) => {
   useStoreTab(`Returns & exchanges · ${brand.name}`, brand.faviconUrl);
 
-  const fonts = brand.fonts;
-  const css = useMemo(
-    () => [faceCss(fonts?.body, 'bp-body'), faceCss(fonts?.bodyBold, 'bp-bold'), faceCss(fonts?.heading, 'bp-heading')].join(''),
-    [fonts],
-  );
+  const fonts = useMemo(() => brandFonts(brand, 'bp'), [brand]);
+  const css = fonts.css;
 
   const palette = paletteFor(brand);
   const style = {
@@ -103,12 +45,11 @@ export const BrandShell = ({ brand, slug, storeUrl, notice, children }: Props) =
           '--brand-line': `color-mix(in srgb, ${palette.surface}, ${palette.text} 14%)`,
         }
       : {}),
-    '--bp-font': fonts?.body ? `"bp-body", ${FALLBACK}` : FALLBACK,
-    '--bp-font-bold': fonts?.bodyBold ? `"bp-bold", ${FALLBACK}` : fonts?.body ? `"bp-body", ${FALLBACK}` : FALLBACK,
-    '--bp-font-heading': fonts?.heading ? `"bp-heading", ${FALLBACK}` : fonts?.body ? `"bp-body", ${FALLBACK}` : FALLBACK,
-    // Store fonts ship each weight as its own face; asking for more would fake a bold.
-    '--bp-bold-weight': fonts?.bodyBold ? '400' : '650',
-    '--bp-heading-weight': fonts?.heading ? '400' : '700',
+    '--bp-font': fonts.body,
+    '--bp-font-bold': fonts.bold,
+    '--bp-font-heading': fonts.heading,
+    '--bp-bold-weight': fonts.boldWeight,
+    '--bp-heading-weight': fonts.headingWeight,
   } as CSSProperties;
 
   const shop = hostname(storeUrl);
