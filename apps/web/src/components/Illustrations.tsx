@@ -1,97 +1,260 @@
-// Small illustrations for the landing page. Drawn in a shared 240×150 frame
-// with the landing palette so they read as one set.
+import { useEffect, useState } from 'react';
 
-const C = {
-  ink: '#1a3c34',
-  green: '#008060',
-  mint: '#c9e8d8',
-  tint: '#eef7f2',
-  line: '#d4e3db',
-  paper: '#ffffff',
-  amber: '#f4b740',
+// Landing page illustrations. They are built from real UI pieces rather than
+// clip-art, and animate with CSS. Everything holds still for people who ask
+// their system for reduced motion.
+
+const useReducedMotion = () => {
+  const query = '(prefers-reduced-motion: reduce)';
+  const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setReduced(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return reduced;
 };
 
-const Frame = ({ children, label }: { children: React.ReactNode; label: string }) => (
-  <svg viewBox="0 0 240 150" role="img" aria-label={label} className="illo">
-    <rect x="0" y="0" width="240" height="150" rx="14" fill={C.tint} />
-    {children}
-  </svg>
+/* ------------------------------------------------------------------ */
+/* Engine: the layered centrepiece for "What it does"                  */
+/* ------------------------------------------------------------------ */
+
+// Coordinates are in a 1040×460 frame; chips and lines share it.
+const CENTER = { x: 520, y: 232 };
+const LINKS = [
+  { id: 'l-store', from: { x: 205, y: 92 }, inward: true },
+  { id: 'l-words', from: { x: 200, y: 352 }, inward: true },
+  { id: 'l-policy', from: { x: 842, y: 86 }, inward: false },
+  { id: 'l-proof', from: { x: 870, y: 232 }, inward: false },
+  { id: 'l-refund', from: { x: 806, y: 384 }, inward: false },
+];
+
+const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+  const mx = (a.x + b.x) / 2;
+  return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
+};
+
+export const EngineIllo = () => {
+  const reduced = useReducedMotion();
+  return (
+    <div className="engine" role="img" aria-label="Your store and your words go into Returnsmith; out come a saved policy, passing checks and refunds released on the carrier scan">
+      <div className="engine-dots" />
+
+      <svg className="engine-lines" viewBox="0 0 1040 460" aria-hidden="true">
+        {LINKS.map((link) => {
+          const d = link.inward ? curve(link.from, CENTER) : curve(CENTER, link.from);
+          return (
+            <g key={link.id}>
+              <path id={link.id} d={d} />
+              {!reduced &&
+                [0, 1.4].map((delay) => (
+                  <circle key={delay} r="3.5" className="engine-pulse">
+                    <animateMotion dur="2.8s" begin={`${delay}s`} repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear">
+                      <mpath href={`#${link.id}`} />
+                    </animateMotion>
+                  </circle>
+                ))}
+            </g>
+          );
+        })}
+      </svg>
+
+      <div className="engine-stage">
+        <div className="engine-stack">
+          <div className="plate plate-3"><span>Proof</span></div>
+          <div className="plate plate-2"><span>Policy</span></div>
+          <div className="plate plate-1"><span>Catalogue</span></div>
+          <div className="slab">
+            <div className="slab-grid">
+              {Array.from({ length: 18 }, (_, i) => (
+                <i key={i} className={[2, 7, 9, 13, 16].includes(i) ? 'lit' : ''} style={{ animationDelay: `${(i % 5) * 0.45}s` }} />
+              ))}
+            </div>
+            <div className="slab-mark">RETURNSMITH</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="chip chip-store" style={{ left: '19.7%', top: '20%' }}>
+        <span className="chip-icon bag" />
+        <span>
+          <strong>maple-and-moss.com</strong>
+          <em>248 products · USD</em>
+        </span>
+      </div>
+      <div className="chip chip-quote" style={{ left: '19.2%', top: '76.5%' }}>
+        “Free for members, $5 for everyone else. Sale items exchange only.”
+      </div>
+      <div className="chip chip-out" style={{ left: '81%', top: '18.7%' }}>
+        <span className="dot" /> Policy v2 saved
+      </div>
+      <div className="chip chip-out" style={{ left: '83.7%', top: '50.4%' }}>
+        <span className="tick">✓</span> 12 / 12 checks pass
+      </div>
+      <div className="chip chip-out chip-money" style={{ left: '77.5%', top: '83.5%' }}>
+        <span>
+          <em>Refund released on carrier scan</em>
+          <strong>$253.00</strong>
+        </span>
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Step mock-ups for "How it works"                                   */
+/* ------------------------------------------------------------------ */
+
+const Window = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div className="mock-window">
+    <div className="mock-chrome">
+      <i />
+      <i />
+      <i />
+      <span>{title}</span>
+    </div>
+    <div className="mock-body">{children}</div>
+  </div>
 );
 
-/** A store tile and the merchant's message. */
-export const DescribeIllo = () => (
-  <Frame label="A store and a message describing the returns rules">
-    <rect x="22" y="44" width="62" height="62" rx="12" fill={C.paper} stroke={C.line} />
-    <path d="M40 66h26l-3 26H43z" fill={C.green} />
-    <path d="M46 66v-4a7 7 0 0 1 14 0v4" fill="none" stroke={C.green} strokeWidth="3" strokeLinecap="round" />
-    <rect x="98" y="34" width="122" height="64" rx="12" fill={C.green} />
-    <path d="M206 98l6 12-16-12z" fill={C.green} />
-    <rect x="110" y="48" width="92" height="6" rx="3" fill={C.paper} opacity="0.95" />
-    <rect x="110" y="61" width="76" height="6" rx="3" fill={C.paper} opacity="0.75" />
-    <rect x="110" y="74" width="54" height="6" rx="3" fill={C.paper} opacity="0.55" />
-  </Frame>
+const MESSAGE = 'Free returns for members, $5 for everyone else. 30 days. Sale items are exchange only.';
+
+export const DescribeMock = () => {
+  const reduced = useReducedMotion();
+  const [typed, setTyped] = useState(reduced ? MESSAGE.length : 0);
+
+  useEffect(() => {
+    if (reduced) {
+      setTyped(MESSAGE.length);
+      return;
+    }
+    const id = window.setInterval(() => setTyped((n) => (n >= MESSAGE.length + 45 ? 0 : n + 1)), 42);
+    return () => window.clearInterval(id);
+  }, [reduced]);
+
+  const done = typed >= MESSAGE.length;
+  return (
+    <Window title="returnsmith · new portal">
+      <div className="mock-field">
+        <span className="mono muted">https://</span>maple-and-moss.com
+        <span className="mock-found">248 products</span>
+      </div>
+      <div className={`mock-bubble ${done ? 'done' : ''}`}>
+        {MESSAGE.slice(0, Math.min(typed, MESSAGE.length))}
+        {!done && <span className="caret" />}
+      </div>
+      <div className="mock-send">
+        <span className="mono muted">⌘ ↵</span>
+        <span className={`mock-button ${done ? 'ready' : ''}`}>Build my returns portal</span>
+      </div>
+    </Window>
+  );
+};
+
+const RULES = [
+  ['Return window', '30 days'],
+  ['Members', '60 days · free'],
+  ['Everyone else', '$5.00 per return'],
+  ['Sale items', 'Exchange only'],
+  ['Refund released', 'Carrier scan'],
+];
+
+export const BuildMock = () => (
+  <Window title="policy · v2">
+    <div className="mock-tool">
+      <span className="tick small">✓</span>
+      <span className="mono">save_policy</span>
+      <span className="muted">Saved as version 2</span>
+    </div>
+    <div className="mock-rules">
+      {RULES.map(([label, value], i) => (
+        <div key={label} className="mock-rule" style={{ animationDelay: `${i * 0.5}s` }}>
+          <span>{label}</span>
+          <b>{value}</b>
+        </div>
+      ))}
+    </div>
+  </Window>
 );
 
-/** The policy the agent writes: rules with their effects. */
-export const BuildIllo = () => (
-  <Frame label="A policy document with three rules">
-    <rect x="44" y="18" width="152" height="116" rx="12" fill={C.paper} stroke={C.line} />
-    <rect x="58" y="32" width="64" height="8" rx="4" fill={C.ink} />
-    <rect x="160" y="30" width="24" height="12" rx="6" fill={C.mint} />
-    {[54, 78, 102].map((y, i) => (
-      <g key={y}>
-        <rect x="58" y={y} width="124" height="18" rx="6" fill={C.tint} />
-        <rect x="66" y={y + 6} width={[54, 64, 46][i]} height="6" rx="3" fill={C.ink} opacity="0.55" />
-        <rect x={[146, 150, 140][i]} y={y + 4} width={[30, 26, 36][i]} height="10" rx="5" fill={[C.green, C.amber, C.green][i]} opacity={i === 1 ? 0.9 : 0.85} />
-      </g>
-    ))}
-  </Frame>
+const CHECKS = [
+  ['Member refund on day 30', '$59.00'],
+  ['Non-member refund, fee deducted', '$54.00'],
+  ['Return on day 31', 'Refused'],
+  ['Sale item, asked for refund', 'Exchange'],
+  ['Member return on day 45', '$59.00'],
+];
+
+export const ProveMock = () => (
+  <Window title="proof · written from your words">
+    <div className="mock-proof-head">
+      <span>
+        <b className="count">12</b>
+        <span className="muted"> / 12 pass</span>
+      </span>
+      <span className="mock-bar">
+        <i />
+      </span>
+    </div>
+    <div className="mock-checks">
+      {CHECKS.map(([title, outcome], i) => (
+        <div key={title} className="mock-check" style={{ animationDelay: `${0.3 + i * 0.55}s` }}>
+          <span className="tick small" style={{ animationDelay: `${0.3 + i * 0.55}s` }}>
+            ✓
+          </span>
+          <span className="mock-check-title">{title}</span>
+          <span className="mono">{outcome}</span>
+        </div>
+      ))}
+    </div>
+  </Window>
 );
 
-/** Independent checks, each with a tick. */
-export const ProveIllo = () => (
-  <Frame label="A list of test returns, all passing">
-    <rect x="34" y="18" width="172" height="116" rx="12" fill={C.paper} stroke={C.line} />
-    {[34, 58, 82, 106].map((y, i) => (
-      <g key={y}>
-        <circle cx="54" cy={y + 8} r="8" fill={C.green} />
-        <path d={`M50 ${y + 8}l3 3 5-6`} fill="none" stroke={C.paper} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="70" y={y + 2} width={[86, 70, 94, 62][i]} height="6" rx="3" fill={C.ink} opacity="0.6" />
-        <rect x="70" y={y + 11} width={[52, 60, 44, 56][i]} height="4" rx="2" fill={C.ink} opacity="0.25" />
-      </g>
-    ))}
-    <rect x="160" y="26" width="34" height="16" rx="8" fill={C.mint} />
-    <rect x="167" y="32" width="20" height="4" rx="2" fill={C.green} />
-  </Frame>
+export const ReturnMock = () => (
+  <Window title="return #1003 · non-member">
+    <div className="mock-track">
+      <div className="track-line">
+        <i className="track-fill" />
+      </div>
+      {['Requested', 'Carrier scan', 'Warehouse'].map((label, i) => (
+        <div key={label} className={`track-stop s${i}`}>
+          <span className="track-node" />
+          <span className="track-label">{label}</span>
+        </div>
+      ))}
+      <span className="parcel" />
+    </div>
+    <div className="mock-receipt">
+      <div>
+        <span>Wool throw blanket · refund</span>
+        <span className="mono">$258.00</span>
+      </div>
+      <div>
+        <span>Return fee</span>
+        <span className="mono">−$5.00</span>
+      </div>
+    </div>
+    <div className="mock-toast">
+      <span className="tick small">✓</span>
+      Refund released <b className="mono">$253.00</b>
+    </div>
+  </Window>
 );
 
-/** A parcel moving along, with the refund released at the scan. */
-export const ReturnIllo = () => (
-  <Frame label="A return moving from request to carrier scan to warehouse, with the refund released at the scan">
-    <line x1="40" y1="92" x2="200" y2="92" stroke={C.line} strokeWidth="4" strokeLinecap="round" />
-    <line x1="40" y1="92" x2="120" y2="92" stroke={C.green} strokeWidth="4" strokeLinecap="round" />
-    {[40, 120, 200].map((x, i) => (
-      <circle key={x} cx={x} cy="92" r="9" fill={i < 2 ? C.green : C.paper} stroke={i < 2 ? C.green : C.line} strokeWidth="3" />
-    ))}
-    <rect x="104" y="100" width="32" height="26" rx="4" fill={C.amber} />
-    <path d="M104 108h32M120 100v8" stroke="#c98a12" strokeWidth="2" />
-    <rect x="86" y="30" width="68" height="30" rx="8" fill={C.green} />
-    <path d="M114 60l6 8 6-8z" fill={C.green} />
-    <rect x="96" y="38" width="20" height="5" rx="2.5" fill={C.paper} opacity="0.7" />
-    <rect x="96" y="47" width="44" height="7" rx="3.5" fill={C.paper} />
-  </Frame>
-);
+/* ------------------------------------------------------------------ */
+/* Feature icons                                                       */
+/* ------------------------------------------------------------------ */
 
 const icon = (path: React.ReactNode) => (
   <svg viewBox="0 0 24 24" className="feature-icon" aria-hidden="true">
-    <rect width="24" height="24" rx="6" fill={C.tint} />
-    <g fill="none" stroke={C.green} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
       {path}
     </g>
   </svg>
 );
 
-export const StoreIcon = () => icon(<><path d="M7 10h10l-1 8H8z" /><path d="M10 10V8.5a2 2 0 0 1 4 0V10" /></>);
-export const RulesIcon = () => icon(<><path d="M8 8h8M8 12h8M8 16h5" /></>);
-export const CheckIcon = () => icon(<><path d="M7.5 12.5l3 3 6-7" /></>);
-export const PortalIcon = () => icon(<><rect x="6" y="7" width="12" height="10" rx="1.5" /><path d="M6 10h12" /></>);
+export const StoreIcon = () => icon(<><path d="M5 9h14l-1.2 10H6.2z" /><path d="M9 9V7.5a3 3 0 0 1 6 0V9" /></>);
+export const RulesIcon = () => icon(<><path d="M7 7h10M7 12h10M7 17h6" /></>);
+export const CheckIcon = () => icon(<><circle cx="12" cy="12" r="8" /><path d="M8.5 12.2l2.4 2.4 4.6-5" /></>);
+export const PortalIcon = () => icon(<><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M4 9h16M8 13h5" /></>);

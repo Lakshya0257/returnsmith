@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Store } from '@shared/types';
 import { api } from '../api/client';
 import {
-  BuildIllo,
+  BuildMock,
   CheckIcon,
-  DescribeIllo,
+  DescribeMock,
+  EngineIllo,
   PortalIcon,
-  ProveIllo,
-  ReturnIllo,
+  ProveMock,
+  ReturnMock,
   RulesIcon,
   StoreIcon,
 } from '../components/Illustrations';
@@ -36,10 +37,10 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { Illo: DescribeIllo, title: 'Describe your rules', text: 'Paste your store and write how returns should work, in plain words.' },
-  { Illo: BuildIllo, title: 'An agent builds the policy', text: 'It reads your catalogue and saves the rules as a versioned policy you can review.' },
-  { Illo: ProveIllo, title: 'A verifier proves it', text: 'A second agent, who never sees the policy, writes test returns from your words. Every one must pass.' },
-  { Illo: ReturnIllo, title: 'Money follows the parcel', text: 'Shoppers return in your portal. Refunds are released at the moment your policy says.' },
+  { Illo: DescribeMock, title: 'Describe your rules', text: 'Paste your store and write how returns should work, in plain words.' },
+  { Illo: BuildMock, title: 'An agent builds the policy', text: 'It reads your catalogue and saves the rules as a versioned policy you can review.' },
+  { Illo: ProveMock, title: 'A verifier proves it', text: 'A second agent, who never sees the policy, writes test returns from your words. Every one must pass.' },
+  { Illo: ReturnMock, title: 'Money follows the parcel', text: 'Shoppers return in your portal. Refunds are released at the moment your policy says.' },
 ];
 
 const hostname = (url: string) => {
@@ -99,7 +100,9 @@ export const Home = () => {
       <section className="l-hero">
         <div className="l-wrap">
           <div className="l-hero-copy">
-            <h1>Returns for your Shopify store, set up by describing them.</h1>
+            <h1>
+              Returns for your Shopify store, <em>set up by describing them.</em>
+            </h1>
             <p>Write your returns rules in plain words. Returnsmith builds the policy, proves every refund is right, and gives your shoppers a portal in your brand.</p>
           </div>
 
@@ -191,8 +194,9 @@ export const Home = () => {
         <div className="l-wrap">
           <div className="l-section-head">
             <h2>What it does</h2>
-            <p>Everything a returns policy needs, from the rules to the refund.</p>
+            <p>Your store and your words go in. A proved policy and a working portal come out.</p>
           </div>
+          <EngineIllo />
           <div className="l-features">
             {FEATURES.map(({ Icon, title, text }) => (
               <div key={title} className="l-feature">
@@ -214,10 +218,14 @@ export const Home = () => {
           <ol className="l-steps">
             {STEPS.map(({ Illo, title, text }, index) => (
               <li key={title} className="l-step">
-                <Illo />
-                <span className="l-step-n">Step {index + 1}</span>
-                <h3>{title}</h3>
-                <p>{text}</p>
+                <div className="l-step-copy">
+                  <span className="l-step-n">Step {String(index + 1).padStart(2, '0')}</span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+                <div className="l-step-stage">
+                  <Illo />
+                </div>
               </li>
             ))}
           </ol>
