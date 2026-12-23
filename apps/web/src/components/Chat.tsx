@@ -94,10 +94,18 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
   const box = useRef<HTMLTextAreaElement>(null);
   const blocks = useMemo(() => parseStream(raw), [raw]);
   const canSend = !!draft.trim() && !running;
+  const merchantTurns = turns.filter((turn) => turn.role === 'merchant').length;
+
+  // The sent message shows straight away; the saved copy replaces it once the
+  // conversation reloads with one more merchant turn than when it was sent.
+  const [pending, setPending] = useState<{ text: string; after: number } | null>(null);
+  useEffect(() => {
+    if (pending && merchantTurns > pending.after) setPending(null);
+  }, [merchantTurns, pending]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [turns.length, raw.length]);
+  }, [turns.length, raw.length, pending]);
 
   const resize = (el: HTMLTextAreaElement) => {
     el.style.height = 'auto';
@@ -106,6 +114,7 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
 
   const submit = () => {
     if (!canSend) return;
+    setPending({ text: draft.trim(), after: merchantTurns });
     onSend(draft.trim());
     setDraft('');
     if (box.current) box.current.style.height = 'auto';
@@ -125,6 +134,11 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
                 <HistoryParts parts={turn.parts} />
               </div>
             ),
+          )}
+          {pending && (
+            <div className="msg-user">
+              <div>{pending.text}</div>
+            </div>
           )}
           {running && (
             <div className="msg-agent">
