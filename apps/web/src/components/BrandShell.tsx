@@ -4,9 +4,34 @@ import type { Brand, BrandFont } from '@shared/types';
 
 const FALLBACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
-const inkOn = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#111111' : '#ffffff';
+const isHex = (value: string | null | undefined): value is string => !!value && /^#[0-9a-f]{6}$/i.test(value);
+
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+const inkOn = (hex: string) => (contrast(hex, '#ffffff') >= contrast(hex, '#111111') ? '#ffffff' : '#111111');
+
+/**
+ * The portal's three colours. A pale brand colour is used as the surface tint
+ * and never for text or icons, so every store stays readable.
+ */
+const paletteFor = (brand: Brand) => {
+  const text = isHex(brand.textColor) && luminance(brand.textColor) < 0.2 ? brand.textColor : '#1c1c1c';
+  const readable = isHex(brand.color) && contrast(brand.color, '#ffffff') >= 3;
+  const accent = readable ? brand.color : text;
+  const paleBrand = isHex(brand.color) && !readable && luminance(brand.color) > 0.6 ? brand.color : null;
+  const surface = isHex(brand.surfaceColor) ? brand.surfaceColor : paleBrand;
+  return { text, accent, surface };
 };
 
 const hostname = (url: string) => {
@@ -67,9 +92,17 @@ export const BrandShell = ({ brand, slug, storeUrl, notice, children }: Props) =
     [fonts],
   );
 
+  const palette = paletteFor(brand);
   const style = {
-    '--brand': brand.color,
-    '--brand-ink': inkOn(brand.color),
+    '--brand': palette.accent,
+    '--brand-ink': inkOn(palette.accent),
+    '--bp-ink': palette.text,
+    ...(palette.surface
+      ? {
+          '--brand-soft': palette.surface,
+          '--brand-line': `color-mix(in srgb, ${palette.surface}, ${palette.text} 14%)`,
+        }
+      : {}),
     '--bp-font': fonts?.body ? `"bp-body", ${FALLBACK}` : FALLBACK,
     '--bp-font-bold': fonts?.bodyBold ? `"bp-bold", ${FALLBACK}` : fonts?.body ? `"bp-body", ${FALLBACK}` : FALLBACK,
     '--bp-font-heading': fonts?.heading ? `"bp-heading", ${FALLBACK}` : fonts?.body ? `"bp-body", ${FALLBACK}` : FALLBACK,
