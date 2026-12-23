@@ -1,7 +1,7 @@
 import type { Brand, CarrierEvent, ChatTurn, Policy, PortalOrder, ReturnLineRequest, ReturnQuote, ReturnRecord, Store } from '@shared/types';
 
 export interface PortalData {
-  store: { id: string; slug: string; brand: Brand; currency: string };
+  store: { id: string; slug: string; url: string; brand: Brand; currency: string };
   policy: Policy | null;
   preview: boolean;
   orders: PortalOrder[];
