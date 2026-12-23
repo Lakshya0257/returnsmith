@@ -6,6 +6,11 @@ const TOOL_LABELS: Record<string, string> = {
   save_policy: 'Saved the policy',
   run_proof: 'Ran the proof',
   publish_policy: 'Published',
+  get_version: 'Read a version',
+  unpublish_policy: 'Took the portal offline',
+  get_returns: 'Checked returns',
+  refresh_brand: 'Refreshed the brand',
+  ask_questions: 'Asked questions',
 };
 
 const humanize = (name: string) => {
@@ -46,7 +51,19 @@ const resultSummary = (name: string, output: unknown): { text: string; tone: 'ok
     return { text: `${data.passed} passed${failed ? `, ${failed} failed` : ''}`, tone: failed ? 'warn' : 'ok' };
   }
   if (name === 'publish_policy') {
-    return data.published ? { text: `Version ${data.version} is live`, tone: 'ok' } : { text: String(data.reason ?? 'Not published'), tone: 'warn' };
+    if (!data.published) return { text: String(data.reason ?? 'Not published'), tone: 'warn' };
+    const was = data.previousLive && data.previousLive !== data.version ? ` (was v${data.previousLive})` : '';
+    return { text: `Version ${data.version} is live${was}`, tone: 'ok' };
+  }
+  if (name === 'get_version') return data.error ? { text: String(data.error), tone: 'warn' } : { text: `Version ${data.number}${data.live ? ' · live' : ''}`, tone: 'ok' };
+  if (name === 'unpublish_policy') return data.unpublished ? { text: `v${data.wasLive} taken offline`, tone: 'ok' } : { text: String(data.reason ?? 'Not changed'), tone: 'warn' };
+  if (name === 'get_returns') {
+    const count = Number(data.count ?? 0);
+    return { text: `${count} ${count === 1 ? 'return' : 'returns'}${count ? ` · ${data.refunded} refunded` : ''}`, tone: 'ok' };
+  }
+  if (name === 'refresh_brand') {
+    const fonts = data.fonts as { heading?: string | null } | undefined;
+    return { text: [data.name, fonts?.heading].filter(Boolean).join(' · ') || 'Done', tone: 'ok' };
   }
   return { text: 'Done', tone: 'ok' };
 };
@@ -155,6 +172,35 @@ const TOOL_ICONS: Record<string, ReactNode> = {
     </>
   ),
 };
+
+Object.assign(TOOL_ICONS, {
+  get_version: (
+    <>
+      <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" />
+      <path d="M4 4v4.5h4.5M12 8v4l3 2" />
+    </>
+  ),
+  unpublish_policy: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M6.5 6.5l11 11" />
+    </>
+  ),
+  get_returns: (
+    <>
+      <path d="M4 8l8-4 8 4v8l-8 4-8-4z" />
+      <path d="M4 8l8 4 8-4M12 12v8" />
+    </>
+  ),
+  refresh_brand: (
+    <>
+      <path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1-.8-1.5-.8-2.5 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z" />
+      <circle cx="7.5" cy="11" r="1" />
+      <circle cx="10.5" cy="7.5" r="1" />
+      <circle cx="15" cy="7.5" r="1" />
+    </>
+  ),
+});
 
 const ToolIcon = ({ name }: { name: string }) => (
   <svg viewBox="0 0 24 24" className="tool-ico" aria-hidden="true">
