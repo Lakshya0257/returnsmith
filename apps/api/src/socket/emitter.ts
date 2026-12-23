@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import type { AgentEvent, ClientToServerEvents, ReturnRecord, ServerToClientEvents, Store } from '@shared/types';
+import type { AgentEvent, Brand, ClientToServerEvents, ReturnRecord, ServerToClientEvents, Store } from '@shared/types';
 import { agentSession } from '@/agents/session';
 
 let io: Server<ClientToServerEvents, ServerToClientEvents> | null = null;
@@ -33,5 +33,6 @@ export const emitter = {
     io?.to(socketId).emit('agent_event', agentEvent('streaming_content', agentSession.response(storeId)));
   },
   storeUpdated: (store: Store) => io?.to(store.id).emit('store_updated', store),
+  brandReady: (storeId: string, brand: Brand) => io?.to(storeId).emit('brand_ready', { storeId, brand }),
   returnUpdated: (record: ReturnRecord) => io?.to(`return:${record.id}`).emit('return_updated', record),
 };

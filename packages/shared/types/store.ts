@@ -61,5 +61,7 @@ export interface Store {
   products: Product[];
   versions: PolicyVersion[];
   publishedVersion: number | null;
+  /** False until the storefront's logo, colours and fonts have been read. */
+  brandReady: boolean;
   agentRunning: boolean;
 }

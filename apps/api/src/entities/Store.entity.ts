@@ -27,6 +27,10 @@ export class Store {
   @Column({ type: 'int', nullable: true })
   publishedVersion!: number | null;
 
+  /** False while the brand agent is still reading the storefront. */
+  @Column({ type: 'boolean', default: true })
+  brandReady!: boolean;
+
   @Column({ type: 'jsonb', default: () => "'[]'" })
   scenarios!: Scenario[];
 

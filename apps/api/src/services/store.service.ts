@@ -21,6 +21,7 @@ export const storeService = () => {
     products: store.products,
     versions: store.versions,
     publishedVersion: store.publishedVersion,
+    brandReady: store.brandReady,
     agentRunning: agentSession.isRunning(store.id),
   });
 
@@ -46,13 +47,15 @@ export const storeService = () => {
   const createStore = async (url: string, prompt: string) => {
     const { origin, currency, brand, signals, products } = await shopifyService().importStore(url);
     const store = await storeRepo().save(
-      storeRepo().create({ slug: await uniqueSlug(origin.hostname), url: origin.toString(), currency, brand, products }),
+      storeRepo().create({ slug: await uniqueSlug(origin.hostname), url: origin.toString(), currency, brand, products, brandReady: false }),
     );
     await demoDataService().seedOrders(store.id, origin.hostname, currency, products);
 
     void (async () => {
       store.brand = await brandAgent.pick(signals, brand);
+      store.brandReady = true;
       emitter.storeUpdated(toResponse(await storeRepo().save(store)));
+      emitter.brandReady(store.id, store.brand);
       await policyAgent.run(store.id, prompt);
     })();
 
@@ -78,10 +81,12 @@ export const storeService = () => {
     const store = await findById(id);
     const { brand, signals, products } = await shopifyService().importStore(store.url);
     store.brand = await brandAgent.pick(signals, brand);
+    store.brandReady = true;
     store.products = products;
     const response = toResponse(await storeRepo().save(store));
     await demoDataService().linkProducts(id, products);
     emitter.storeUpdated(response);
+    emitter.brandReady(id, store.brand);
     return response;
   };
 
