@@ -20,5 +20,7 @@ Needs Node 20+, pnpm and a local Postgres.
 pnpm install
 createdb returnsmith
 cp .env.example apps/api/.env   # then set DATABASE_URL and QUBRID_API_KEY
-pnpm dev
+pnpm dev        # api on :3000, web on :5173
 ```
+
+For production, `pnpm --filter @returnsmith/web build` writes the app to `apps/api/dist/web`, which the api serves.
