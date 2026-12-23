@@ -2,6 +2,24 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ChatTurn, ConversationPart } from '@shared/types';
 import { parseStream, type StreamBlock } from '../lib/stream';
 import { AgentText, PixelLoader, Thinking, ToolGroup, type ToolCallView } from './AgentBlocks';
+import { QuestionsCard, questionsFrom } from './Questions';
+
+const ASK = 'ask_questions';
+
+/** A tool result that says the questions were not shown (for example, missing options). */
+const notShown = (output: unknown) => {
+  let value = output;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return false;
+    }
+  }
+  if (value && typeof value === 'object' && 'value' in value) value = (value as { value: unknown }).value;
+  const v = value as { shown?: boolean; type?: string } | null;
+  return !!v && (v.shown === false || v.type === 'error-text' || v.type === 'error-json');
+};
 
 const merchantText = (parts: ConversationPart[]) =>
   parts
@@ -40,7 +58,14 @@ const withToolGroups = <T,>(
   return out;
 };
 
-const HistoryParts = ({ parts }: { parts: ConversationPart[] }) => {
+interface HistoryProps {
+  parts: ConversationPart[];
+  /** True for the latest agent turn while the merchant has not replied yet. */
+  answerable: boolean;
+  onAnswer: (message: string) => void;
+}
+
+const HistoryParts = ({ parts, answerable, onAnswer }: HistoryProps) => {
   const results = new Map(
     parts.flatMap((p) => (p.type === 'tool-result' ? [[p.toolCallId, p.output] as const] : [])),
   );
@@ -48,10 +73,14 @@ const HistoryParts = ({ parts }: { parts: ConversationPart[] }) => {
     <>
       {withToolGroups(
         parts,
-        (part) => (part.type === 'tool-call' ? { name: part.toolName, output: results.get(part.toolCallId) } : null),
+        (part) => (part.type === 'tool-call' && part.toolName !== ASK ? { name: part.toolName, output: results.get(part.toolCallId) } : null),
         (part, index) => {
           if (part.type === 'reasoning') return part.text.trim() ? <Thinking key={index} text={part.text} /> : null;
           if (part.type === 'text') return part.text.trim() ? <AgentText key={index} text={part.text} /> : null;
+          if (part.type === 'tool-call' && part.toolName === ASK && !notShown(results.get(part.toolCallId))) {
+            const questions = questionsFrom(part.input);
+            return questions ? <QuestionsCard key={index} questions={questions} interactive={answerable} onSubmit={onAnswer} /> : null;
+          }
           return null;
         },
       )}
@@ -64,7 +93,7 @@ const LiveBlocks = ({ blocks }: { blocks: StreamBlock[] }) => (
     {withToolGroups(
       blocks,
       (block, index) => {
-        if (block.kind !== 'tool-call') return null;
+        if (block.kind !== 'tool-call' || block.name === ASK) return null;
         const matched = blocks.slice(index + 1).find((b) => b.kind === 'tool-result' && b.name === block.name) as
           | Extract<StreamBlock, { kind: 'tool-result' }>
           | undefined;
@@ -74,6 +103,10 @@ const LiveBlocks = ({ blocks }: { blocks: StreamBlock[] }) => (
         if (block.kind === 'think') return <Thinking key={index} text={block.text} live={block.open} />;
         if (block.kind === 'text') return <AgentText key={index} text={block.text} />;
         if (block.kind === 'error') return <div key={index} className="agent-error">{block.text}</div>;
+        if (block.kind === 'tool-call' && block.name === ASK) {
+          const questions = questionsFrom(block.input);
+          return questions ? <QuestionsCard key={index} questions={questions} interactive={false} /> : null;
+        }
         return null;
       },
       true,
@@ -112,10 +145,18 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   };
 
+  const send = (text: string) => {
+    if (!text.trim() || running) return;
+    setPending({ text: text.trim(), after: merchantTurns });
+    onSend(text.trim());
+  };
+
+  const lastTurn = turns.at(-1);
+  const answerable = (turn: ChatTurn) => turn === lastTurn && turn.role === 'agent' && !running && !pending;
+
   const submit = () => {
     if (!canSend) return;
-    setPending({ text: draft.trim(), after: merchantTurns });
-    onSend(draft.trim());
+    send(draft);
     setDraft('');
     if (box.current) box.current.style.height = 'auto';
   };
@@ -131,7 +172,7 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
               </div>
             ) : (
               <div key={turn.id} className="msg-agent">
-                <HistoryParts parts={turn.parts} />
+                <HistoryParts parts={turn.parts} answerable={answerable(turn)} onAnswer={send} />
               </div>
             ),
           )}
