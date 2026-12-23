@@ -9,7 +9,6 @@ import {
   BuildMock,
   CentsMini,
   DescribeMock,
-  PortalMorph,
   ProveMock,
   ReturnMock,
   TranslateIllo,
@@ -97,7 +96,7 @@ export const Home = () => {
   const navigate = useNavigate();
   const [stores, setStores] = useState<Store[]>([]);
   const [url, setUrl] = useState('');
-  const [prompt, setPrompt] = useState(EXAMPLES[0].text);
+  const [prompt, setPrompt] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -144,69 +143,72 @@ export const Home = () => {
       </header>
 
       <section className="l-hero">
-        <div className="l-wrap l-hero-grid">
-          <div className="l-hero-left">
-            <span className="l-kicker">Returns portals for Shopify stores</span>
-            <h1>
-              Describe your returns. <em>Get a portal that pays out right.</em>
-            </h1>
-            <p className="l-lede">
-              Write the rules in plain words. An agent builds the policy, proves every refund to the cent, and opens a returns portal in your
-              brand.
-            </p>
+        <div className="l-wrap l-hero-center">
+          <h1>Your returns portal, from one sentence.</h1>
+          <p className="l-lede">Paste your Shopify store and say how returns should work.</p>
 
-            <form className="l-form" id="start" onSubmit={submit}>
-              <div className="l-field">
-                <label htmlFor="store-url">Your Shopify store</label>
-                <div className="l-prefix">
-                  <span>https://</span>
-                  <input
-                    id="store-url"
-                    ref={urlRef}
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value.replace(/^https?:\/\//, ''))}
-                    placeholder="yourstore.com"
-                    autoComplete="off"
-                    spellCheck={false}
-                    required
-                  />
-                </div>
-              </div>
-              <div className="l-field">
-                <label htmlFor="store-prompt">How should returns work?</label>
-                <textarea
-                  id="store-prompt"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
-                  }}
-                  rows={3}
+          <form className="prompt" id="start" onSubmit={submit}>
+            <label htmlFor="store-prompt" className="sr-only">
+              How should returns work?
+            </label>
+            <textarea
+              id="store-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              placeholder="Returns are free for members and cost $5 for everyone else. 30 days…"
+              rows={3}
+              required
+            />
+            <div className="prompt-bar">
+              <label className="prompt-store" htmlFor="store-url">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 9h14l-1.2 10H6.2z" />
+                  <path d="M9 9V7.5a3 3 0 0 1 6 0V9" />
+                </svg>
+                <span>https://</span>
+                <input
+                  id="store-url"
+                  ref={urlRef}
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value.replace(/^https?:\/\//, ''))}
+                  placeholder="yourstore.com"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label="Your Shopify store"
                   required
                 />
-                <div className="l-examples">
-                  <span>Try</span>
-                  {EXAMPLES.map((example) => (
-                    <button key={example.label} type="button" className={prompt === example.text ? 'on' : ''} onClick={() => setPrompt(example.text)}>
-                      {example.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {error && <div className="l-error">{error}</div>}
-              <button className="l-cta" disabled={busy}>
-                {busy ? 'Reading your store…' : 'Build my returns portal'}
+              </label>
+              <button className="prompt-send" disabled={busy || !url.trim() || !prompt.trim()} aria-label="Build my returns portal">
+                {busy ? (
+                  <span className="spinner" />
+                ) : (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 19V5M6 11l6-6 6 6" />
+                  </svg>
+                )}
               </button>
-              <p className="l-assure">
-                <span>Public storefront only</span>
-                <span>Nothing goes live until you say so</span>
-              </p>
-            </form>
-          </div>
+            </div>
+          </form>
 
-          <div className="l-hero-right">
-            <PortalMorph />
-          </div>
+          {error ? (
+            <div className="l-error prompt-error">{error}</div>
+          ) : busy ? (
+            <p className="prompt-status">Reading your store…</p>
+          ) : (
+            <div className="prompt-examples">
+              {EXAMPLES.map((example) => (
+                <button key={example.label} type="button" className={prompt === example.text ? 'on' : ''} onClick={() => setPrompt(example.text)}>
+                  {example.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

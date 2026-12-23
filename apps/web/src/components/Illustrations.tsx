@@ -244,9 +244,7 @@ export const RulesIcon = () => icon(<><path d="M7 7h10M7 12h10M7 17h6" /></>);
 export const CheckIcon = () => icon(<><circle cx="12" cy="12" r="8" /><path d="M8.5 12.2l2.4 2.4 4.6-5" /></>);
 export const PortalIcon = () => icon(<><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M4 9h16M8 13h5" /></>);
 
-/* ------------------------------------------------------------------ */
-/* Hero: one returns portal, re-styled for three made-up stores        */
-/* ------------------------------------------------------------------ */
+/* Example stores used by the brand mini. */
 
 type Phrase = string | [text: string, tone: 't1' | 't2' | 't3' | 't4'];
 
@@ -318,84 +316,6 @@ const MORPH: MorphStore[] = [
     when: 'Ships at the carrier scan',
   },
 ];
-
-const MORPH_MS = 4500;
-
-export const PortalMorph = () => {
-  const reduced = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-
-  useEffect(() => {
-    if (reduced || paused) return;
-    const id = window.setInterval(() => setIndex((i) => (i + 1) % MORPH.length), MORPH_MS);
-    return () => window.clearInterval(id);
-  }, [reduced, paused]);
-
-  const store = MORPH[index];
-  const style = { '--m-accent': store.accent, '--m-surface': store.surface, '--m-ink': store.ink, '--m-font': store.font } as React.CSSProperties;
-
-  return (
-    <div className="morph" style={style} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="morph-sentence" key={`s-${index}`}>
-        <span className="translate-label">The merchant wrote</span>
-        <p>
-          {store.sentence.map((part, i) =>
-            typeof part === 'string' ? part : (
-              <mark key={i} className={part[1]}>
-                {part[0]}
-              </mark>
-            ),
-          )}
-        </p>
-      </div>
-
-      <div className="morph-window" aria-label={`Returns portal styled for ${store.name}`}>
-        <div className="mock-chrome">
-          <i />
-          <i />
-          <i />
-          <span>/s/{store.name.toLowerCase().replace(/[^a-z]+/g, '-')}</span>
-        </div>
-        <div className="morph-portal" key={`p-${index}`}>
-          <div className="morph-brand">
-            <strong>{store.logo}</strong>
-            <span>Returns &amp; exchanges</span>
-          </div>
-          <div className="morph-body">
-            <span className="morph-shopper">{store.shopper}</span>
-            <div className="morph-item">
-              <span className="morph-thumb" />
-              <span>{store.item}</span>
-              <span className="mono">{store.amount}</span>
-            </div>
-            {store.lines.map(([label, value]) => (
-              <div key={label} className="morph-row">
-                <span>{label}</span>
-                <span className="mono">{value}</span>
-              </div>
-            ))}
-            <div className="morph-total">
-              <span>{store.totalLabel}</span>
-              <strong className="mono">{store.total}</strong>
-            </div>
-            <span className="morph-when">{store.when}</span>
-            <span className="morph-button">Submit return</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="morph-switch" role="tablist" aria-label="Example stores">
-        {MORPH.map((m, i) => (
-          <button key={m.name} type="button" role="tab" aria-selected={i === index} className={i === index ? 'on' : ''} onClick={() => setIndex(i)}>
-            <i style={{ background: m.accent }} />
-            {m.name}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-};
 
 /* ------------------------------------------------------------------ */
 /* Capability minis for the bento grid                                 */
