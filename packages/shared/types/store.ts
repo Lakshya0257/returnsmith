@@ -24,7 +24,12 @@ export interface BrandFonts {
 export interface Brand {
   name: string;
   logoUrl: string | null;
+  /** Accent for buttons and links; always readable on white. */
   color: string;
+  /** Main text colour of the storefront. */
+  textColor?: string | null;
+  /** A light tint the storefront uses for panels and page backgrounds. */
+  surfaceColor?: string | null;
   faviconUrl?: string | null;
   fonts?: BrandFonts | null;
 }

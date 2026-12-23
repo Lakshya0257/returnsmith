@@ -81,9 +81,24 @@ const pickFonts = (css: string, faces: FaceRule[]): BrandFonts | null => {
     return { family: match, faces: [...unique.values()] };
   };
 
-  const varFamily = (name: string) => {
-    const value = new RegExp(`--font-${name}-family\\s*:\\s*([^;}]+)`, 'i').exec(css)?.[1];
-    return value ? firstFamily(value) : undefined;
+  // Shopify's font settings (--font-body-family) and Tailwind's (--font-sans,
+  // --default-font-family), following one var() hop.
+  const readVar = (name: string) => new RegExp(`--${name}\\s*:\\s*([^;}]+)`, 'i').exec(css)?.[1]?.trim();
+  const resolve = (value: string | undefined) => {
+    const ref = value && /^var\(--([\w-]+)\)/.exec(value)?.[1];
+    return ref ? readVar(ref) : value;
+  };
+  const VAR_NAMES: Record<string, string[]> = {
+    body: ['font-body-family', 'font-family-body', 'font-body', 'default-font-family', 'font-sans'],
+    heading: ['font-heading-family', 'font-family-heading', 'font-heading', 'font-display'],
+  };
+  const varFamily = (role: 'body' | 'heading') => {
+    for (const name of VAR_NAMES[role]) {
+      const value = resolve(readVar(name));
+      const family = value ? firstFamily(value) : '';
+      if (family && families.some((f) => f.toLowerCase() === family.toLowerCase())) return family;
+    }
+    return undefined;
   };
 
   const withoutFaces = css.replace(/@font-face\s*\{[^}]+\}/g, '');
@@ -122,6 +137,76 @@ const pickFonts = (css: string, faces: FaceRule[]): BrandFonts | null => {
 
   if (!body || GENERIC_FAMILIES.has(body.family.toLowerCase())) return null;
   return { body, bodyBold, heading };
+};
+
+/* ---------------------------------------------------------------- */
+/* Colours                                                          */
+/* ---------------------------------------------------------------- */
+
+const normalizeHex = (value: string) => {
+  const hex = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{3}$/.test(hex)) return `#${[...hex.slice(1)].map((c) => c + c).join('')}`;
+  if (/^#[0-9a-f]{6}$/.test(hex)) return hex;
+  if (/^#[0-9a-f]{8}$/.test(hex)) return hex.slice(0, 7);
+  return null;
+};
+
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+export const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * Splits the theme's colours into the three the portal needs: an accent that is
+ * readable on white, the text colour, and a light surface tint. A pale theme
+ * colour is a background, never an accent.
+ */
+const pickPalette = (css: string, themeColor: string | null) => {
+  const vars = [...css.matchAll(/--([\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\b/g)].flatMap(([, name, value]) => {
+    const hex = normalizeHex(value);
+    return hex ? [{ name: name.toLowerCase(), hex }] : [];
+  });
+  const named = (pattern: RegExp) => vars.filter((v) => pattern.test(v.name)).map((v) => v.hex);
+  const theme = themeColor ? normalizeHex(themeColor) : null;
+
+  const text = named(/(^|-)(text|foreground|ink|body|black|heading)(-|$)/).find((hex) => luminance(hex) < 0.08) ?? '#1c1c1c';
+  const readable = (hex: string) => contrast(hex, '#ffffff') >= 3;
+  const accent =
+    [theme, ...named(/(^|-)(button|btn|cta)(-|$)/), ...named(/(^|-)(primary|brand|accent)(-|$)/), ...named(/(^|-)link(-|$)/)].find(
+      (hex): hex is string => !!hex && readable(hex) && hex !== '#000000',
+    ) ?? text;
+  const isTint = (hex: string) => luminance(hex) > 0.6 && luminance(hex) < 0.97;
+  const surface =
+    (theme && isTint(theme) ? theme : null) ??
+    named(/natural|cream|sand|beige|bone|ivory|linen|surface|background|bg/).find(isTint) ??
+    null;
+
+  return { accent, text, surface };
+};
+
+/* ---------------------------------------------------------------- */
+/* Inline SVG logos                                                 */
+/* ---------------------------------------------------------------- */
+
+const MAX_SVG_BYTES = 60_000;
+
+/** Turns a header's inline SVG logo into an image URL with nothing active left in it. */
+const svgLogo = (markup: string | null | undefined) => {
+  if (!markup || markup.length > MAX_SVG_BYTES) return null;
+  const clean = markup
+    .replace(/<(script|foreignObject|style)[\s\S]*?<\/\1>/gi, '')
+    .replace(/\s(on\w+|href|xlink:href)\s*=\s*("[^"]*"|'[^']*')/gi, (m, attr, value) => (/^(href|xlink:href)$/i.test(attr) && /^["']#/.test(value) ? m : ''))
+    .replace(/\s(x-|v-|@|:)[\w:.-]*\s*=\s*("[^"]*"|'[^']*')/g, '');
+  const withNs = /xmlns=/.test(clean) ? clean : clean.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  return `data:image/svg+xml;base64,${Buffer.from(withNs).toString('base64')}`;
 };
 
 /** Shopify's image CDN resizes by query string; ask for a sharper favicon. */
@@ -189,17 +274,25 @@ export const shopifyService = () => {
     if (!body?.products?.length) throw new HttpError(422, `${origin.hostname} is not a public Shopify store`);
     const cart = (await (await get(new URL('/cart.js', origin))).json().catch(() => ({}))) as { currency?: string };
 
-    const headerLogo = absolute($('.header__heading-logo').first().attr('src') ?? $('header [class*="logo"] img').first().attr('src'));
+    const homeLink = $('header a[href="/"], [class*="header"] a[href="/"], nav a[href="/"]').first();
+    const headerLogo =
+      absolute($('.header__heading-logo').first().attr('src') ?? $('header [class*="logo"] img').first().attr('src')) ??
+      absolute(homeLink.find('img').first().attr('src')) ??
+      svgLogo(homeLink.find('svg').first().length ? $.html(homeLink.find('svg').first()) : null);
     const favicon = absolute($('link[rel~="icon"]').first().attr('href') ?? $('link[rel="shortcut icon"]').first().attr('href'));
 
     const cssChunks = await collectCss($, origin);
     const faces = cssChunks.flatMap(({ css, base }) => parseFontFaces(css, base));
-    const fonts = pickFonts(cssChunks.map((c) => c.css).join('\n'), faces);
+    const allCss = cssChunks.map((c) => c.css).join('\n');
+    const fonts = pickFonts(allCss, faces);
+    const palette = pickPalette(allCss, $('meta[name="theme-color"]').attr('content') ?? null);
 
     const brand: Brand = {
       name: $('meta[property="og:site_name"]').attr('content') ?? origin.hostname.replace(/^www\./, ''),
       logoUrl: headerLogo ?? absolute($('header img').first().attr('src')),
-      color: $('meta[name="theme-color"]').attr('content') ?? '#111111',
+      color: palette.accent,
+      textColor: palette.text,
+      surfaceColor: palette.surface,
       faviconUrl: favicon ? resizeShopifyImage(favicon, 96) : null,
       fonts,
     };
@@ -212,7 +305,7 @@ export const shopifyService = () => {
         absolute($('meta[property="og:image"]').attr('content')),
         absolute($('link[rel="apple-touch-icon"]').attr('href')),
       ]
-        .filter((url, index, all): url is string => !!url && all.indexOf(url) === index)
+        .filter((url, index, all): url is string => !!url && !url.startsWith('data:') && all.indexOf(url) === index)
         .slice(0, 6),
       themeColor: brand.color,
       cssColors: [...$('style').text().matchAll(/--[\w-]*(?:color|button|accent)[\w-]*\s*:\s*[^;}]+/gi)].map((m) => m[0]).slice(0, 30),
