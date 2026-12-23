@@ -243,3 +243,225 @@ export const StoreIcon = () => icon(<><path d="M5 9h14l-1.2 10H6.2z" /><path d="
 export const RulesIcon = () => icon(<><path d="M7 7h10M7 12h10M7 17h6" /></>);
 export const CheckIcon = () => icon(<><circle cx="12" cy="12" r="8" /><path d="M8.5 12.2l2.4 2.4 4.6-5" /></>);
 export const PortalIcon = () => icon(<><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M4 9h16M8 13h5" /></>);
+
+/* ------------------------------------------------------------------ */
+/* Hero: one returns portal, re-styled for three made-up stores        */
+/* ------------------------------------------------------------------ */
+
+type Phrase = string | [text: string, tone: 't1' | 't2' | 't3' | 't4'];
+
+interface MorphStore {
+  name: string;
+  logo: string;
+  font: string;
+  accent: string;
+  surface: string;
+  ink: string;
+  sentence: Phrase[];
+  shopper: string;
+  item: string;
+  amount: string;
+  lines: Array<[string, string]>;
+  totalLabel: string;
+  total: string;
+  when: string;
+}
+
+// Made-up stores; every total adds up from its own lines.
+const MORPH: MorphStore[] = [
+  {
+    name: 'Maple & Moss',
+    logo: 'Maple & Moss',
+    font: 'Georgia, "Times New Roman", serif',
+    accent: '#2f5d50',
+    surface: '#eef3ee',
+    ink: '#1d2b26',
+    sentence: ['Returns are ', ['free for members', 't1'], ' and ', ['$5 for everyone else', 't2'], '.'],
+    shopper: 'Non-member · delivered 12 days ago',
+    item: 'Wool throw blanket',
+    amount: '$120.00',
+    lines: [['Return fee', '−$5.00']],
+    totalLabel: 'Refund',
+    total: '$115.00',
+    when: 'Paid at the carrier scan',
+  },
+  {
+    name: 'Northbound',
+    logo: 'NORTHBOUND',
+    font: '"Avenir Next", "Helvetica Neue", Arial, sans-serif',
+    accent: '#1f3a68',
+    surface: '#edf1f8',
+    ink: '#121a2b',
+    sentence: [['$4 per item', 't2'], ' returned, and ', ['refund once it reaches us', 't3'], '.'],
+    shopper: 'Member · delivered 6 days ago',
+    item: '2 × Merino trail socks',
+    amount: '$36.00',
+    lines: [['Return fee, 2 items', '−$8.00']],
+    totalLabel: 'Refund',
+    total: '$28.00',
+    when: 'Paid when the parcel arrives',
+  },
+  {
+    name: 'Sundry Goods',
+    logo: 'sundry goods',
+    font: '"Trebuchet MS", ui-rounded, "Segoe UI", sans-serif',
+    accent: '#a8492a',
+    surface: '#f8efe8',
+    ink: '#2a1a12',
+    sentence: [['60 days', 't3'], ' to return, and ', ['sale items are exchange only', 't4'], '.'],
+    shopper: 'Guest · delivered 41 days ago',
+    item: 'Linen apron · sale',
+    amount: '$48.00',
+    lines: [['Exchange for size M', '$0.00']],
+    totalLabel: 'You pay',
+    total: '$0.00',
+    when: 'Ships at the carrier scan',
+  },
+];
+
+const MORPH_MS = 4500;
+
+export const PortalMorph = () => {
+  const reduced = useReducedMotion();
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (reduced || paused) return;
+    const id = window.setInterval(() => setIndex((i) => (i + 1) % MORPH.length), MORPH_MS);
+    return () => window.clearInterval(id);
+  }, [reduced, paused]);
+
+  const store = MORPH[index];
+  const style = { '--m-accent': store.accent, '--m-surface': store.surface, '--m-ink': store.ink, '--m-font': store.font } as React.CSSProperties;
+
+  return (
+    <div className="morph" style={style} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      <div className="morph-sentence" key={`s-${index}`}>
+        <span className="translate-label">The merchant wrote</span>
+        <p>
+          {store.sentence.map((part, i) =>
+            typeof part === 'string' ? part : (
+              <mark key={i} className={part[1]}>
+                {part[0]}
+              </mark>
+            ),
+          )}
+        </p>
+      </div>
+
+      <div className="morph-window" aria-label={`Returns portal styled for ${store.name}`}>
+        <div className="mock-chrome">
+          <i />
+          <i />
+          <i />
+          <span>/s/{store.name.toLowerCase().replace(/[^a-z]+/g, '-')}</span>
+        </div>
+        <div className="morph-portal" key={`p-${index}`}>
+          <div className="morph-brand">
+            <strong>{store.logo}</strong>
+            <span>Returns &amp; exchanges</span>
+          </div>
+          <div className="morph-body">
+            <span className="morph-shopper">{store.shopper}</span>
+            <div className="morph-item">
+              <span className="morph-thumb" />
+              <span>{store.item}</span>
+              <span className="mono">{store.amount}</span>
+            </div>
+            {store.lines.map(([label, value]) => (
+              <div key={label} className="morph-row">
+                <span>{label}</span>
+                <span className="mono">{value}</span>
+              </div>
+            ))}
+            <div className="morph-total">
+              <span>{store.totalLabel}</span>
+              <strong className="mono">{store.total}</strong>
+            </div>
+            <span className="morph-when">{store.when}</span>
+            <span className="morph-button">Submit return</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="morph-switch" role="tablist" aria-label="Example stores">
+        {MORPH.map((m, i) => (
+          <button key={m.name} type="button" role="tab" aria-selected={i === index} className={i === index ? 'on' : ''} onClick={() => setIndex(i)}>
+            <i style={{ background: m.accent }} />
+            {m.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Capability minis for the bento grid                                 */
+/* ------------------------------------------------------------------ */
+
+export const CentsMini = () => (
+  <div className="mini-receipt">
+    <div>
+      <span>Wool throw blanket</span>
+      <span className="mono">$258.00</span>
+    </div>
+    <div>
+      <span>
+        <mark className="t2">Return fee</mark>
+      </span>
+      <span className="mono">−$5.00</span>
+    </div>
+    <div className="mini-total">
+      <span>Refund</span>
+      <strong className="mono">$253.00</strong>
+    </div>
+    <span className="mini-note mono">integer cents · 1.005 → 1.01</span>
+  </div>
+);
+
+export const AskMini = () => (
+  <div className="mini-ask">
+    <span className="mini-ask-q">Charge the fee per item or per return?</span>
+    <span className="mini-ask-opt on">
+      Per item <kbd>1</kbd>
+    </span>
+    <span className="mini-ask-opt">
+      Per return <kbd>2</kbd>
+    </span>
+  </div>
+);
+
+export const VersionsMini = () => (
+  <div className="mini-versions">
+    {[
+      ['v3', 'Draft', '17/17'],
+      ['v2', 'Live', '12/12'],
+      ['v1', 'Roll back', '11/11'],
+    ].map(([v, state, proof]) => (
+      <div key={v} className={state === 'Live' ? 'live' : ''}>
+        <strong className="mono">{v}</strong>
+        <span className="mini-state">{state}</span>
+        <span className="mono">{proof} ✓</span>
+      </div>
+    ))}
+  </div>
+);
+
+export const BrandMini = () => (
+  <div className="mini-brands">
+    {MORPH.map((m) => (
+      <div key={m.name} style={{ fontFamily: m.font }}>
+        <span className="mini-aa" style={{ color: m.accent }}>
+          Aa
+        </span>
+        <span className="mini-sw">
+          <i style={{ background: m.accent }} />
+          <i style={{ background: m.surface }} />
+          <i style={{ background: m.ink }} />
+        </span>
+      </div>
+    ))}
+  </div>
+);

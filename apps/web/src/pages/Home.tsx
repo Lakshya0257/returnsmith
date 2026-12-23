@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Store } from '@shared/types';
 import { api } from '../api/client';
+import { hostname, inkOn } from '../lib/brand';
 import {
+  AskMini,
+  BrandMini,
   BuildMock,
-  CheckIcon,
+  CentsMini,
   DescribeMock,
-  PortalIcon,
+  PortalMorph,
   ProveMock,
   ReturnMock,
-  RulesIcon,
-  StoreIcon,
   TranslateIllo,
+  VersionsMini,
 } from '../components/Illustrations';
 
 const EXAMPLES = [
@@ -29,31 +31,66 @@ const EXAMPLES = [
   },
 ];
 
-const FEATURES = [
-  { Icon: StoreIcon, title: 'Reads your store', text: 'Products, prices, sale items and your brand colours, straight from your public storefront.' },
-  { Icon: RulesIcon, title: 'Turns words into rules', text: 'Return windows, fees, exchange-only items and exclusions, written the way you say them.' },
-  { Icon: CheckIcon, title: 'Proves every refund', text: 'Test returns written from your own sentences run through the money engine before anything goes live.' },
-  { Icon: PortalIcon, title: 'Gives shoppers a portal', text: 'A returns page in your brand that quotes each return and pays out when the parcel moves.' },
-];
-
 const STEPS = [
-  { Illo: DescribeMock, title: 'Describe your rules', text: 'Paste your store and write how returns should work, in plain words.' },
-  { Illo: BuildMock, title: 'An agent builds the policy', text: 'It reads your catalogue and saves the rules as a versioned policy you can review.' },
-  { Illo: ProveMock, title: 'A verifier proves it', text: 'A second agent, who never sees the policy, writes test returns from your words. Every one must pass.' },
-  { Illo: ReturnMock, title: 'Money follows the parcel', text: 'Shoppers return in your portal. Refunds are released at the moment your policy says.' },
+  { Illo: DescribeMock, title: 'Describe your rules', text: 'Paste your store and write how returns should work, the way you would tell a new hire.' },
+  { Illo: BuildMock, title: 'An agent builds the policy', text: 'It reads your catalogue, asks only what changes the money, and saves a versioned policy.' },
+  { Illo: ProveMock, title: 'A verifier proves it', text: 'A second agent that never sees the policy writes test returns from your words. Every one must pass to the cent.' },
+  { Illo: ReturnMock, title: 'Money follows the parcel', text: 'Shoppers return in a portal in your brand. Refunds are released at the moment your policy says.' },
 ];
 
-const hostname = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-};
+const CAPABILITIES = [
+  { Mini: CentsMini, title: 'Exact to the cent', text: 'Every refund, fee and exchange is calculated in whole cents and checked by tests before it reaches a shopper.' },
+  { Mini: AskMini, title: 'Asks when it is unsure', text: 'When your words leave a gap that changes the money, the agent asks a short question instead of guessing.' },
+  { Mini: VersionsMini, title: 'Every change is versioned', text: 'Each save is a new version with its own proof. Publish, keep a draft, or roll back to any version that passed.' },
+  { Mini: BrandMini, title: 'Looks like your store', text: 'Your logo, colours and fonts are read from your storefront, so shoppers never feel they have left your brand.' },
+];
 
-const inkOn = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#1a3c34' : '#fff';
+const STEP_MS = 6000;
+
+const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Four steps on the left, one stage on the right; advances on its own until the visitor picks a step. */
+const HowItWorks = () => {
+  const [active, setActive] = useState(0);
+  const [auto, setAuto] = useState(() => !prefersReducedMotion());
+
+  useEffect(() => {
+    if (!auto) return;
+    const id = window.setTimeout(() => setActive((i) => (i + 1) % STEPS.length), STEP_MS);
+    return () => window.clearTimeout(id);
+  }, [active, auto]);
+
+  const { Illo } = STEPS[active];
+
+  return (
+    <div className="how">
+      <ol className="how-steps">
+        {STEPS.map((step, index) => (
+          <li key={step.title}>
+            <button
+              type="button"
+              className={`how-step ${index === active ? 'on' : ''}`}
+              aria-current={index === active}
+              onClick={() => {
+                setActive(index);
+                setAuto(false);
+              }}
+            >
+              <span className="how-n">{String(index + 1).padStart(2, '0')}</span>
+              <span className="how-copy">
+                <strong>{step.title}</strong>
+                <span>{step.text}</span>
+              </span>
+              {index === active && auto && <i className="how-progress" style={{ animationDuration: `${STEP_MS}ms` }} key={active} />}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="how-stage" key={active}>
+        <Illo />
+      </div>
+    </div>
+  );
 };
 
 export const Home = () => {
@@ -63,6 +100,7 @@ export const Home = () => {
   const [prompt, setPrompt] = useState(EXAMPLES[0].text);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const urlRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api.stores().then(setStores).catch(() => setStores([]));
@@ -81,6 +119,11 @@ export const Home = () => {
     }
   };
 
+  const toStart = () => {
+    document.getElementById('start')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    window.setTimeout(() => urlRef.current?.focus({ preventScroll: true }), 400);
+  };
+
   return (
     <div className="landing">
       <header className="l-nav">
@@ -90,71 +133,80 @@ export const Home = () => {
             Returnsmith
           </Link>
           <nav className="l-links">
-            <a href="#what">What it does</a>
             <a href="#how">How it works</a>
+            <a href="#what">What it does</a>
             {stores.length > 0 && <a href="#portals">Your portals</a>}
+            <button type="button" className="l-nav-cta" onClick={toStart}>
+              Build a portal
+            </button>
           </nav>
         </div>
       </header>
 
       <section className="l-hero">
-        <div className="l-wrap">
-          <div className="l-hero-copy">
+        <div className="l-wrap l-hero-grid">
+          <div className="l-hero-left">
+            <span className="l-kicker">Returns portals for Shopify stores</span>
             <h1>
-              Returns for your Shopify store, <em>set up by describing them.</em>
+              Describe your returns. <em>Get a portal that pays out right.</em>
             </h1>
-            <p>Write your returns rules in plain words. Returnsmith builds the policy, proves every refund is right, and gives your shoppers a portal in your brand.</p>
-          </div>
+            <p className="l-lede">
+              Write the rules in plain words. An agent builds the policy, proves every refund to the cent, and opens a returns portal in your
+              brand.
+            </p>
 
-          <form className="l-form" onSubmit={submit}>
-            <div className="l-field">
-              <label htmlFor="store-url">Store URL</label>
-              <div className="l-prefix">
-                <span>https://</span>
-                <input
-                  id="store-url"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value.replace(/^https?:\/\//, ''))}
-                  placeholder="yourstore.com"
-                  autoComplete="off"
-                  spellCheck={false}
+            <form className="l-form" id="start" onSubmit={submit}>
+              <div className="l-field">
+                <label htmlFor="store-url">Your Shopify store</label>
+                <div className="l-prefix">
+                  <span>https://</span>
+                  <input
+                    id="store-url"
+                    ref={urlRef}
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value.replace(/^https?:\/\//, ''))}
+                    placeholder="yourstore.com"
+                    autoComplete="off"
+                    spellCheck={false}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="l-field">
+                <label htmlFor="store-prompt">How should returns work?</label>
+                <textarea
+                  id="store-prompt"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+                  }}
+                  rows={3}
                   required
                 />
+                <div className="l-examples">
+                  <span>Try</span>
+                  {EXAMPLES.map((example) => (
+                    <button key={example.label} type="button" className={prompt === example.text ? 'on' : ''} onClick={() => setPrompt(example.text)}>
+                      {example.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-            <div className="l-field">
-              <label htmlFor="store-prompt">How should returns work?</label>
-              <textarea
-                id="store-prompt"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
-                }}
-                rows={3}
-                required
-              />
-            </div>
-            {error && <div className="l-error">{error}</div>}
-            <div className="l-form-foot">
-              <div className="l-examples">
-                <span>Try:</span>
-                {EXAMPLES.map((example) => (
-                  <button
-                    key={example.label}
-                    type="button"
-                    className={prompt === example.text ? 'on' : ''}
-                    onClick={() => setPrompt(example.text)}
-                  >
-                    {example.label}
-                  </button>
-                ))}
-              </div>
+              {error && <div className="l-error">{error}</div>}
               <button className="l-cta" disabled={busy}>
                 {busy ? 'Reading your store…' : 'Build my returns portal'}
               </button>
-            </div>
-          </form>
+              <p className="l-assure">
+                <span>Public storefront only</span>
+                <span>Nothing goes live until you say so</span>
+              </p>
+            </form>
+          </div>
+
+          <div className="l-hero-right">
+            <PortalMorph />
+          </div>
         </div>
       </section>
 
@@ -181,7 +233,9 @@ export const Home = () => {
                   </div>
                   <div className="l-portal-actions">
                     <Link to={`/stores/${store.id}`}>Edit policy</Link>
-                    <a href={`/s/${store.slug}`} target="_blank" rel="noreferrer">View portal ↗</a>
+                    <a href={`/s/${store.slug}`} target="_blank" rel="noreferrer">
+                      View portal ↗
+                    </a>
                   </div>
                 </div>
               ))}
@@ -190,6 +244,16 @@ export const Home = () => {
         </section>
       )}
 
+      <section className="l-section" id="how">
+        <div className="l-wrap">
+          <div className="l-section-head">
+            <h2>How it works</h2>
+            <p>Four steps, and you only do the first one.</p>
+          </div>
+          <HowItWorks />
+        </div>
+      </section>
+
       <section className="l-section" id="what">
         <div className="l-wrap">
           <div className="l-section-head">
@@ -197,38 +261,28 @@ export const Home = () => {
             <p>Every phrase you write becomes a rule the portal applies to real money.</p>
           </div>
           <TranslateIllo />
-          <div className="l-features">
-            {FEATURES.map(({ Icon, title, text }) => (
-              <div key={title} className="l-feature">
-                <Icon />
+          <div className="bento">
+            {CAPABILITIES.map(({ Mini, title, text }) => (
+              <article key={title} className="bento-card">
+                <div className="bento-visual">
+                  <Mini />
+                </div>
                 <h3>{title}</h3>
                 <p>{text}</p>
-              </div>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="l-section l-how" id="how">
-        <div className="l-wrap">
-          <div className="l-section-head">
-            <h2>How it works</h2>
-            <p>Four steps, and you only do the first one.</p>
-          </div>
-          <ol className="l-steps">
-            {STEPS.map(({ Illo, title, text }, index) => (
-              <li key={title} className="l-step">
-                <div className="l-step-copy">
-                  <span className="l-step-n">Step {String(index + 1).padStart(2, '0')}</span>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </div>
-                <div className="l-step-stage">
-                  <Illo />
-                </div>
-              </li>
-            ))}
-          </ol>
+      <section className="l-close">
+        <div className="l-wrap l-close-inner">
+          <h2>
+            Your returns portal is <mark className="t1">one sentence</mark> away.
+          </h2>
+          <button type="button" className="l-cta light" onClick={toStart}>
+            Build my returns portal
+          </button>
         </div>
       </section>
 
