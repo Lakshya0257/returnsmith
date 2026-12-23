@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Outcome, ProofReport, Scenario, ScenarioResult } from '@shared/types';
+import { scenarioItems, type Outcome, type ProofReport, type Scenario, type ScenarioItem, type ScenarioResult } from '@shared/types';
 import { label, money } from '../lib/format';
 import { Collapse } from './AgentBlocks';
 
@@ -9,13 +9,21 @@ const describe = (o: Outcome, currency: string) =>
     : [o.refund ? `Refund ${money(o.refund, currency)}` : null, o.charge ? `Charge ${money(o.charge, currency)}` : null].filter(Boolean).join(' · ') ||
       'Accepted, no money moves';
 
+const itemText = (item: ScenarioItem, currency: string) =>
+  `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.title} (${money(item.price, currency)}${item.quantity > 1 ? ' each' : ''}${item.onSale ? ', on sale' : ''})`;
+
+const asksFor = (item: ScenarioItem) => (item.resolution === 'refund' ? 'a refund' : 'an exchange');
+
 /** The test as one plain sentence: who returns what, when, and what they ask for. */
 const scenarioSentence = (s: Scenario, currency: string) => {
   const who = s.customerTags.length ? `A ${s.customerTags.join(' & ')} shopper` : 'A shopper with no membership';
-  const item = `${s.item.quantity > 1 ? `${s.item.quantity} × ` : ''}${s.item.title} (${money(s.item.price, currency)}${s.item.quantity > 1 ? ' each' : ''}${s.item.onSale ? ', on sale' : ''})`;
   const day = `${s.daysSinceDelivery} ${s.daysSinceDelivery === 1 ? 'day' : 'days'} after delivery`;
-  const ask = s.resolution === 'refund' ? 'a refund' : 'an exchange';
-  return `${who} returns ${item} ${day} and asks for ${ask}. Reason: ${label(s.reason).toLowerCase()}.`;
+  const items = scenarioItems(s);
+  if (items.length === 1) {
+    const [item] = items;
+    return `${who} returns ${itemText(item, currency)} ${day} and asks for ${asksFor(item)}. Reason: ${label(item.reason).toLowerCase()}.`;
+  }
+  return `${who} returns ${items.length} items ${day}: ${items.map((item) => `${itemText(item, currency)} for ${asksFor(item)}`).join('; ')}.`;
 };
 
 interface Numbered extends ScenarioResult {

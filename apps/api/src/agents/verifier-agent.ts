@@ -11,10 +11,22 @@ const scenarioSchema = z.object({
   title: z.string(),
   merchantQuote: z.string(),
   customerTags: z.array(z.string()),
-  item: z.object({ title: z.string(), price: z.number(), quantity: z.number().int(), onSale: z.boolean(), productType: z.string() }),
   daysSinceDelivery: z.number().int(),
-  resolution: z.enum(RESOLUTIONS),
-  reason: z.enum(REASONS),
+  items: z
+    .array(
+      z.object({
+        title: z.string(),
+        price: z.number().describe('What the shopper paid per unit'),
+        quantity: z.number().int().min(1),
+        onSale: z.boolean(),
+        productType: z.string(),
+        resolution: z.enum(RESOLUTIONS),
+        reason: z.enum(REASONS),
+      }),
+    )
+    .min(1)
+    .max(4)
+    .describe('The items returned together in one return from one order'),
   expect: z.object({ eligible: z.boolean(), refund: z.number(), charge: z.number() }),
 });
 

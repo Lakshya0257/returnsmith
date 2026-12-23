@@ -1,4 +1,4 @@
-import type { Outcome, Policy, ProofReport, Scenario, ScenarioResult } from '@shared/types';
+import { scenarioItems, type Outcome, type Policy, type ProofReport, type Scenario, type ScenarioResult } from '@shared/types';
 import { engineService } from '@/services/engine.service';
 import { times, toCents } from '@/utils/money';
 
@@ -7,19 +7,17 @@ export const proofService = () => {
     const quote = engineService().quoteReturn(policy, {
       customerTags: s.customerTags,
       daysSinceDelivery: s.daysSinceDelivery,
-      lines: [
-        {
-          lineId: 'L1',
-          title: s.item.title,
-          quantity: s.item.quantity,
-          price: s.item.price,
-          amount: times(s.item.price, s.item.quantity),
-          onSale: s.item.onSale,
-          productType: s.item.productType,
-          resolution: s.resolution,
-          reason: s.reason,
-        },
-      ],
+      lines: scenarioItems(s).map((item, i) => ({
+        lineId: `L${i + 1}`,
+        title: item.title,
+        quantity: item.quantity,
+        price: item.price,
+        amount: times(item.price, item.quantity),
+        onSale: item.onSale,
+        productType: item.productType,
+        resolution: item.resolution,
+        reason: item.reason,
+      })),
     });
     return quote.eligible
       ? { eligible: true, refund: quote.refund, charge: quote.charge }
