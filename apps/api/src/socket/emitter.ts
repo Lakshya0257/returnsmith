@@ -34,5 +34,7 @@ export const emitter = {
   },
   storeUpdated: (store: Store) => io?.to(store.id).emit('store_updated', store),
   brandReady: (storeId: string, brand: Brand) => io?.to(storeId).emit('brand_ready', { storeId, brand }),
+  /** Tells the merchant's workspace that something in the background failed. */
+  storeError: (storeId: string, message: string) => io?.to(storeId).emit('error', { message }),
   returnUpdated: (record: ReturnRecord) => io?.to(`return:${record.id}`).emit('return_updated', record),
 };

@@ -29,6 +29,11 @@ app.use(errorMiddleware);
 
 createSocketServer(server);
 
+// Background work (branding, agent runs) must never take the whole server down.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection', reason);
+});
+
 dataSource.initialize().then(() => {
   server.listen(env.port, () => console.log(`Returnsmith listening on http://localhost:${env.port}`));
 });

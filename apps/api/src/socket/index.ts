@@ -24,7 +24,10 @@ export const createSocketServer = (httpServer: HttpServer) => {
         return;
       }
       socket.join(storeId);
-      void policyAgent.run(storeId, prompt.trim());
+      policyAgent.run(storeId, prompt.trim()).catch((error: unknown) => {
+        console.error(`[store ${storeId}] agent run failed`, error);
+        socket.emit('error', { message: error instanceof Error ? error.message : 'The agent could not run' });
+      });
     });
   });
 

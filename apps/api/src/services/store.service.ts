@@ -1,4 +1,5 @@
-import type { Store as StoreResponse } from '@shared/types';
+import type { Brand, Store as StoreResponse } from '@shared/types';
+import type { BrandSignals } from '@/services/shopify.service';
 import { dataSource } from '@/config/database';
 import { Store } from '@/entities';
 import { HttpError } from '@/utils/http-error';
@@ -51,15 +52,42 @@ export const storeService = () => {
     );
     await demoDataService().seedOrders(store.id, origin.hostname, currency, products);
 
-    void (async () => {
-      store.brand = await brandAgent.pick(signals, brand);
-      store.brandReady = true;
-      emitter.storeUpdated(toResponse(await storeRepo().save(store)));
-      emitter.brandReady(store.id, store.brand);
-      await policyAgent.run(store.id, prompt);
-    })();
+    void finishSetup(store, signals, brand, prompt);
 
     return toResponse(store);
+  };
+
+  const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+  /**
+   * The slow part of creating a store, after the response has gone back: pick the
+   * brand, mark it ready, then run the agent on the merchant's first message.
+   * Each stage is caught on its own and reported to the workspace, so one failure
+   * never leaves the store stuck or takes the server down.
+   */
+  const finishSetup = async (store: Store, signals: BrandSignals, scraped: Brand, prompt: string) => {
+    try {
+      store.brand = await brandAgent.pick(signals, scraped);
+    } catch (error) {
+      console.error(`[store ${store.id}] brand agent failed`, error);
+      store.brand = scraped;
+    }
+
+    store.brandReady = true;
+    try {
+      emitter.storeUpdated(toResponse(await storeRepo().save(store)));
+    } catch (error) {
+      console.error(`[store ${store.id}] saving the brand failed`, error);
+      emitter.storeError(store.id, `Could not save your brand: ${describe(error)}`);
+    }
+    emitter.brandReady(store.id, store.brand);
+
+    try {
+      await policyAgent.run(store.id, prompt);
+    } catch (error) {
+      console.error(`[store ${store.id}] first agent run failed`, error);
+      emitter.storeError(store.id, `The agent could not start: ${describe(error)}. Send your message again to retry.`);
+    }
   };
 
   const getStores = async () => (await storeRepo().find({ order: { createdAt: 'DESC' } })).map(toResponse);
@@ -101,5 +129,5 @@ export const storeService = () => {
     return response;
   };
 
-  return { toResponse, findById, findBySlug, createStore, getStores, getStore, publishVersion, unpublish, saveStore, refreshBrand };
+  return { toResponse, findById, findBySlug, createStore, finishSetup, getStores, getStore, publishVersion, unpublish, saveStore, refreshBrand };
 };
