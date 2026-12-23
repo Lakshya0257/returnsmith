@@ -163,6 +163,12 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
 
   return (
     <div className="chat">
+      <div className="chat-head">
+        <span className="chat-head-dot" aria-hidden="true" />
+        <strong>Returns agent</strong>
+        <span>Describe changes in plain words</span>
+        <span className="chat-head-state">{running ? 'Working…' : 'Ready'}</span>
+      </div>
       <div className="chat-scroll">
         <div className="chat-thread">
           {turns.map((turn) =>

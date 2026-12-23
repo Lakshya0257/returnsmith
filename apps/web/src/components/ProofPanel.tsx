@@ -1,52 +1,63 @@
 import { useState } from 'react';
-import type { Outcome, ProofReport, ScenarioResult } from '@shared/types';
+import type { Outcome, ProofReport, Scenario, ScenarioResult } from '@shared/types';
 import { label, money } from '../lib/format';
 import { Collapse } from './AgentBlocks';
 
 const describe = (o: Outcome, currency: string) =>
   !o.eligible
-    ? 'Refused'
+    ? 'Return refused'
     : [o.refund ? `Refund ${money(o.refund, currency)}` : null, o.charge ? `Charge ${money(o.charge, currency)}` : null].filter(Boolean).join(' · ') ||
-      'No money moves';
+      'Accepted, no money moves';
 
-const ScenarioRow = ({ result, currency }: { result: ScenarioResult; currency: string }) => {
-  const { scenario, actual, passed, origin } = result;
+/** The test as one plain sentence: who returns what, when, and what they ask for. */
+const scenarioSentence = (s: Scenario, currency: string) => {
+  const who = s.customerTags.length ? `A ${s.customerTags.join(' & ')} shopper` : 'A shopper with no membership';
+  const item = `${s.item.quantity > 1 ? `${s.item.quantity} × ` : ''}${s.item.title} (${money(s.item.price, currency)}${s.item.quantity > 1 ? ' each' : ''}${s.item.onSale ? ', on sale' : ''})`;
+  const day = `${s.daysSinceDelivery} ${s.daysSinceDelivery === 1 ? 'day' : 'days'} after delivery`;
+  const ask = s.resolution === 'refund' ? 'a refund' : 'an exchange';
+  return `${who} returns ${item} ${day} and asks for ${ask}. Reason: ${label(s.reason).toLowerCase()}.`;
+};
+
+interface Numbered extends ScenarioResult {
+  n: number;
+}
+
+const TestRow = ({ result, currency }: { result: Numbered; currency: string }) => {
+  const { scenario, actual, passed, origin, n } = result;
   const [open, setOpen] = useState(!passed);
-  const { item } = scenario;
 
   return (
-    <div className={`check-row ${passed ? '' : 'fail'}`}>
-      <button type="button" className="check-head" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+    <div className={`test ${passed ? '' : 'fail'}`}>
+      <button type="button" className="test-head" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <span className={`check-mark ${passed ? 'pass' : 'fail'}`}>{passed ? '✓' : '✕'}</span>
-        <span className="check-title">{scenario.title}</span>
-        {origin !== 'kept' && <span className={`pill ${origin === 'new' ? 'blue' : 'amber'}`}>{origin}</span>}
-        <span className="check-got">{describe(actual, currency)}</span>
+        <span className="test-n">Test {n}</span>
+        <span className="test-title">{scenario.title}</span>
+        {origin !== 'kept' && <span className={`pill ${origin === 'new' ? 'blue' : 'amber'}`}>{origin === 'new' ? 'New' : 'Changed'}</span>}
+        <span className="test-outcome">{describe(actual, currency)}</span>
         <svg viewBox="0 0 24 24" className="chev" style={{ transform: open ? 'rotate(180deg)' : 'none' }} aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
       <Collapse open={open}>
-        <div className="check-body">
-          <blockquote>“{scenario.merchantQuote}”</blockquote>
-          <div className="check-facts">
-            <code>{scenario.customerTags.length ? scenario.customerTags.join(', ') : 'no tags'}</code>
-            <code>
-              {item.title} · {money(item.price, currency)}
-              {item.quantity > 1 ? ` × ${item.quantity}` : ''}
-            </code>
-            {item.onSale && <code>on sale</code>}
-            <code>day {scenario.daysSinceDelivery}</code>
-            <code>{label(scenario.resolution)}</code>
-            <code>{label(scenario.reason)}</code>
+        <div className="test-body">
+          <div className="test-section">
+            <span className="test-label">Scenario</span>
+            <p>{scenarioSentence(scenario, currency)}</p>
           </div>
-          <div className="check-compare">
-            <div>
-              <span>Merchant expects</span>
-              <strong>{describe(scenario.expect, currency)}</strong>
-            </div>
-            <div className={passed ? '' : 'bad'}>
-              <span>Engine returned</span>
-              <strong>{describe(actual, currency)}</strong>
+          <div className="test-section">
+            <span className="test-label">Result</span>
+            <div className="test-compare">
+              <div>
+                <span>You expect</span>
+                <strong>{describe(scenario.expect, currency)}</strong>
+              </div>
+              <span className={`test-vs ${passed ? 'pass' : 'fail'}`} aria-label={passed ? 'matches' : 'does not match'}>
+                {passed ? '=' : '≠'}
+              </span>
+              <div className={passed ? 'pass' : 'bad'}>
+                <span>Portal gives</span>
+                <strong>{describe(actual, currency)}</strong>
+              </div>
             </div>
           </div>
         </div>
@@ -69,22 +80,33 @@ export const ProofPanel = ({ proof, currency }: { proof: ProofReport | null; cur
   const kept = proof.results.filter((r) => r.origin === 'kept');
   const changed = total - kept.length;
   const percent = total ? Math.round((proof.passed / total) * 100) : 0;
-  const ordered = [...proof.results].sort((a, b) => Number(a.passed) - Number(b.passed));
+
+  // Tests grouped under the merchant sentence they check; groups with a failure first.
+  const numbered: Numbered[] = proof.results.map((r, i) => ({ ...r, n: i + 1 }));
+  const groups = [...numbered.reduce((map, r) => map.set(r.scenario.merchantQuote, [...(map.get(r.scenario.merchantQuote) ?? []), r]), new Map<string, Numbered[]>())]
+    .map(([quote, tests]) => ({ quote, tests, failed: tests.filter((t) => !t.passed).length }))
+    .sort((a, b) => b.failed - a.failed);
 
   return (
     <div className="pane">
       <header className="proof-hero">
         <div className="proof-score">
           <strong className={proof.failed ? 'bad' : 'good'}>{proof.passed}</strong>
-          <span>of {total} checks pass</span>
+          <span>of {total} tests pass</span>
         </div>
         <div className={`proof-bar ${proof.failed ? 'bad' : ''}`}>
           <i style={{ width: `${percent}%` }} />
         </div>
-        <p>An independent verifier wrote these test returns from your own words, without seeing the policy. Each one ran through the money engine.</p>
+        <p>
+          An independent verifier read only your messages, never the policy, and wrote these test returns from them. Each one ran through the
+          money engine; a test passes when the portal gives exactly what your words mean, to the cent.
+        </p>
         <div className="proof-stats">
           <span>
-            <b>{kept.filter((r) => r.passed).length}</b>/{kept.length} earlier checks still pass
+            <b>{groups.length}</b> {groups.length === 1 ? 'thing you said' : 'things you said'}
+          </span>
+          <span>
+            <b>{kept.filter((r) => r.passed).length}</b>/{kept.length} earlier tests still pass
           </span>
           <span>
             <b>{changed}</b> new or changed
@@ -95,11 +117,22 @@ export const ProofPanel = ({ proof, currency }: { proof: ProofReport | null; cur
         </div>
       </header>
 
-      <section className="card-block flush">
-        {ordered.map((result) => (
-          <ScenarioRow key={result.scenario.id} result={result} currency={currency} />
-        ))}
-      </section>
+      {groups.map((group) => (
+        <section key={group.quote} className={`test-group ${group.failed ? 'has-fail' : ''}`}>
+          <div className="test-group-head">
+            <span className="test-label">From what you said</span>
+            <blockquote>“{group.quote}”</blockquote>
+            <span className={`test-group-count ${group.failed ? 'bad' : ''}`}>
+              {group.tests.length} {group.tests.length === 1 ? 'test' : 'tests'} · {group.failed ? `${group.failed} failing` : 'all pass'}
+            </span>
+          </div>
+          <div className="test-list">
+            {group.tests.map((result) => (
+              <TestRow key={result.scenario.id} result={result} currency={currency} />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 };
