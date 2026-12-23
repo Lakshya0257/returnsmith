@@ -2,6 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Store } from '@shared/types';
 import { api } from '../api/client';
+import {
+  BuildIllo,
+  CheckIcon,
+  DescribeIllo,
+  PortalIcon,
+  ProveIllo,
+  ReturnIllo,
+  RulesIcon,
+  StoreIcon,
+} from '../components/Illustrations';
 
 const EXAMPLES = [
   {
@@ -18,6 +28,20 @@ const EXAMPLES = [
   },
 ];
 
+const FEATURES = [
+  { Icon: StoreIcon, title: 'Reads your store', text: 'Products, prices, sale items and your brand colours, straight from your public storefront.' },
+  { Icon: RulesIcon, title: 'Turns words into rules', text: 'Return windows, fees, exchange-only items and exclusions, written the way you say them.' },
+  { Icon: CheckIcon, title: 'Proves every refund', text: 'Test returns written from your own sentences run through the money engine before anything goes live.' },
+  { Icon: PortalIcon, title: 'Gives shoppers a portal', text: 'A returns page in your brand that quotes each return and pays out when the parcel moves.' },
+];
+
+const STEPS = [
+  { Illo: DescribeIllo, title: 'Describe your rules', text: 'Paste your store and write how returns should work, in plain words.' },
+  { Illo: BuildIllo, title: 'An agent builds the policy', text: 'It reads your catalogue and saves the rules as a versioned policy you can review.' },
+  { Illo: ProveIllo, title: 'A verifier proves it', text: 'A second agent, who never sees the policy, writes test returns from your words. Every one must pass.' },
+  { Illo: ReturnIllo, title: 'Money follows the parcel', text: 'Shoppers return in your portal. Refunds are released at the moment your policy says.' },
+];
+
 const hostname = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -28,7 +52,7 @@ const hostname = (url: string) => {
 
 const inkOn = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#303030' : '#fff';
+  return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#1a3c34' : '#fff';
 };
 
 export const Home = () => {
@@ -57,28 +81,32 @@ export const Home = () => {
   };
 
   return (
-    <div className="home">
-      <header className="app-bar">
-        <div className="app-bar-inner">
-          <Link to="/" className="wordmark">
-            <span className="logo-mark small">R</span>
+    <div className="landing">
+      <header className="l-nav">
+        <div className="l-wrap l-nav-inner">
+          <Link to="/" className="l-brand">
+            <span className="l-mark">R</span>
             Returnsmith
           </Link>
+          <nav className="l-links">
+            <a href="#what">What it does</a>
+            <a href="#how">How it works</a>
+            {stores.length > 0 && <a href="#portals">Your portals</a>}
+          </nav>
         </div>
       </header>
 
-      <main className="page">
-        <div className="page-header">
-          <h1>Create a returns portal</h1>
-          <p>Connect a Shopify store and describe your returns rules. Every refund is checked before the portal goes live.</p>
-        </div>
+      <section className="l-hero">
+        <div className="l-wrap">
+          <div className="l-hero-copy">
+            <h1>Returns for your Shopify store, set up by describing them.</h1>
+            <p>Write your returns rules in plain words. Returnsmith builds the policy, proves every refund is right, and gives your shoppers a portal in your brand.</p>
+          </div>
 
-        <form onSubmit={submit} className="page-form">
-          <section className="card">
-            <h2 className="card-title">Store</h2>
-            <div className="field">
+          <form className="l-form" onSubmit={submit}>
+            <div className="l-field">
               <label htmlFor="store-url">Store URL</label>
-              <div className="input-prefix">
+              <div className="l-prefix">
                 <span>https://</span>
                 <input
                   id="store-url"
@@ -90,14 +118,9 @@ export const Home = () => {
                   required
                 />
               </div>
-              <p className="help">Must be a public Shopify storefront. Only products and branding are read.</p>
             </div>
-          </section>
-
-          <section className="card">
-            <h2 className="card-title">Returns policy</h2>
-            <div className="field">
-              <label htmlFor="store-prompt">Describe how returns should work</label>
+            <div className="l-field">
+              <label htmlFor="store-prompt">How should returns work?</label>
               <textarea
                 id="store-prompt"
                 value={prompt}
@@ -105,63 +128,111 @@ export const Home = () => {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
                 }}
-                rows={5}
+                rows={3}
                 required
               />
-              <p className="help">
-                Start from an example:{' '}
-                {EXAMPLES.map((example, index) => (
-                  <span key={example.label}>
-                    {index > 0 && ' · '}
-                    <button type="button" className="text-link" onClick={() => setPrompt(example.text)}>
-                      {example.label}
-                    </button>
-                  </span>
+            </div>
+            {error && <div className="l-error">{error}</div>}
+            <div className="l-form-foot">
+              <div className="l-examples">
+                <span>Try:</span>
+                {EXAMPLES.map((example) => (
+                  <button
+                    key={example.label}
+                    type="button"
+                    className={prompt === example.text ? 'on' : ''}
+                    onClick={() => setPrompt(example.text)}
+                  >
+                    {example.label}
+                  </button>
                 ))}
-              </p>
+              </div>
+              <button className="l-cta" disabled={busy}>
+                {busy ? 'Reading your store…' : 'Build my returns portal'}
+              </button>
             </div>
-          </section>
+          </form>
+        </div>
+      </section>
 
-          {error && <div className="notice critical">{error}</div>}
-
-          <div className="page-actions">
-            <span className="help">Nothing goes live until you publish.</span>
-            <button className="primary" disabled={busy}>
-              {busy ? 'Reading the store…' : 'Create portal'}
-            </button>
-          </div>
-        </form>
-
-        {stores.length > 0 && (
-          <section className="card flush">
-            <div className="card-head">
-              <h2 className="card-title">Your portals</h2>
-              <span className="help">{stores.length}</span>
+      {stores.length > 0 && (
+        <section className="l-section l-portals" id="portals">
+          <div className="l-wrap">
+            <div className="l-section-head">
+              <h2>Your portals</h2>
             </div>
-            <ul className="resource-list">
+            <div className="l-portal-grid">
               {stores.map((store) => (
-                <li key={store.id}>
-                  <Link to={`/stores/${store.id}`} className="resource-item">
-                    <span className="store-avatar" style={{ background: store.brand.color, color: inkOn(store.brand.color) }}>
+                <div key={store.id} className="l-portal">
+                  <div className="l-portal-top">
+                    <span className="l-avatar" style={{ background: store.brand.color, color: inkOn(store.brand.color) }}>
                       {store.brand.name.charAt(0).toUpperCase()}
                     </span>
-                    <span className="resource-text">
+                    <div className="l-portal-name">
                       <strong>{store.brand.name}</strong>
                       <span>{hostname(store.url)}</span>
+                    </div>
+                    <span className={`l-status ${store.publishedVersion ? 'live' : 'draft'}`}>
+                      {store.publishedVersion ? `Live · v${store.publishedVersion}` : 'Draft'}
                     </span>
-                    <span className={`badge ${store.publishedVersion ? 'green' : 'grey'}`}>
-                      {store.publishedVersion ? 'Live' : 'Draft'}
-                    </span>
-                  </Link>
-                  <a className="resource-action" href={`/s/${store.slug}`} target="_blank" rel="noreferrer">
-                    View portal
-                  </a>
-                </li>
+                  </div>
+                  <div className="l-portal-actions">
+                    <Link to={`/stores/${store.id}`}>Edit policy</Link>
+                    <a href={`/s/${store.slug}`} target="_blank" rel="noreferrer">View portal ↗</a>
+                  </div>
+                </div>
               ))}
-            </ul>
-          </section>
-        )}
-      </main>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="l-section" id="what">
+        <div className="l-wrap">
+          <div className="l-section-head">
+            <h2>What it does</h2>
+            <p>Everything a returns policy needs, from the rules to the refund.</p>
+          </div>
+          <div className="l-features">
+            {FEATURES.map(({ Icon, title, text }) => (
+              <div key={title} className="l-feature">
+                <Icon />
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="l-section l-how" id="how">
+        <div className="l-wrap">
+          <div className="l-section-head">
+            <h2>How it works</h2>
+            <p>Four steps, and you only do the first one.</p>
+          </div>
+          <ol className="l-steps">
+            {STEPS.map(({ Illo, title, text }, index) => (
+              <li key={title} className="l-step">
+                <Illo />
+                <span className="l-step-n">Step {index + 1}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <footer className="l-foot">
+        <div className="l-wrap">
+          <span className="l-brand small">
+            <span className="l-mark">R</span>
+            Returnsmith
+          </span>
+          <span>Returns portals for Shopify stores.</span>
+        </div>
+      </footer>
     </div>
   );
 };
