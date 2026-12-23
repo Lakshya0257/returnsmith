@@ -132,6 +132,8 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
   // The sent message shows straight away; the saved copy replaces it once the
   // conversation reloads with one more merchant turn than when it was sent.
   const [pending, setPending] = useState<{ text: string; after: number } | null>(null);
+  // Decided during render, so the saved copy and the optimistic one never show together.
+  const showPending = pending && merchantTurns <= pending.after ? pending : null;
   useEffect(() => {
     if (pending && merchantTurns > pending.after) setPending(null);
   }, [merchantTurns, pending]);
@@ -152,7 +154,7 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
   };
 
   const lastTurn = turns.at(-1);
-  const answerable = (turn: ChatTurn) => turn === lastTurn && turn.role === 'agent' && !running && !pending;
+  const answerable = (turn: ChatTurn) => turn === lastTurn && turn.role === 'agent' && !running && !showPending;
 
   const submit = () => {
     if (!canSend) return;
@@ -182,9 +184,9 @@ export const Chat = ({ turns, running, raw, onSend }: Props) => {
               </div>
             ),
           )}
-          {pending && (
+          {showPending && (
             <div className="msg-user">
-              <div>{pending.text}</div>
+              <div>{showPending.text}</div>
             </div>
           )}
           {running && (
