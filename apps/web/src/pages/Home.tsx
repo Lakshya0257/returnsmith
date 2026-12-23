@@ -18,12 +18,6 @@ const EXAMPLES = [
   },
 ];
 
-const STEPS = [
-  { title: 'Describe it', text: 'Paste your store and write the rules the way you would explain them to a new hire.' },
-  { title: 'It gets proved', text: 'An independent verifier turns your words into test returns and checks every amount before anything goes live.' },
-  { title: 'Shoppers use it', text: 'A portal in your brand quotes each return and holds the money until the parcel moves.' },
-];
-
 const hostname = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -34,7 +28,7 @@ const hostname = (url: string) => {
 
 const inkOn = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#18181b' : '#fff';
+  return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#303030' : '#fff';
 };
 
 export const Home = () => {
@@ -64,30 +58,26 @@ export const Home = () => {
 
   return (
     <div className="home">
-      <nav className="home-nav">
-        <Link to="/" className="wordmark">
-          <span className="logo-mark small">R</span>
-          Returnsmith
-        </Link>
-        {stores.length > 0 && (
-          <a href="#portals" className="nav-link">
-            Your portals <span className="count">{stores.length}</span>
-          </a>
-        )}
-      </nav>
+      <header className="app-bar">
+        <div className="app-bar-inner">
+          <Link to="/" className="wordmark">
+            <span className="logo-mark small">R</span>
+            Returnsmith
+          </Link>
+        </div>
+      </header>
 
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">Returns portals for Shopify</span>
-          <h1>Describe your returns policy. Get a portal that pays out correctly.</h1>
-          <p className="lede">
-            Returnsmith reads your catalogue, turns your rules into a policy, proves every refund against tests written from your own words, and
-            gives your shoppers a branded portal to use it.
-          </p>
+      <main className="page">
+        <div className="page-header">
+          <h1>Create a returns portal</h1>
+          <p>Connect a Shopify store and describe your returns rules. Every refund is checked before the portal goes live.</p>
+        </div>
 
-          <form className="create" onSubmit={submit}>
+        <form onSubmit={submit} className="page-form">
+          <section className="card">
+            <h2 className="card-title">Store</h2>
             <div className="field">
-              <label htmlFor="store-url">Shopify store</label>
+              <label htmlFor="store-url">Store URL</label>
               <div className="input-prefix">
                 <span>https://</span>
                 <input
@@ -100,24 +90,14 @@ export const Home = () => {
                   required
                 />
               </div>
+              <p className="help">Must be a public Shopify storefront. Only products and branding are read.</p>
             </div>
+          </section>
 
+          <section className="card">
+            <h2 className="card-title">Returns policy</h2>
             <div className="field">
-              <div className="field-head">
-                <label htmlFor="store-prompt">How should returns work?</label>
-                <div className="examples">
-                  {EXAMPLES.map((example) => (
-                    <button
-                      key={example.label}
-                      type="button"
-                      className={`example ${prompt === example.text ? 'on' : ''}`}
-                      onClick={() => setPrompt(example.text)}
-                    >
-                      {example.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <label htmlFor="store-prompt">Describe how returns should work</label>
               <textarea
                 id="store-prompt"
                 value={prompt}
@@ -125,111 +105,63 @@ export const Home = () => {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
                 }}
-                rows={4}
+                rows={5}
                 required
               />
-            </div>
-
-            {error && <div className="form-error">{error}</div>}
-
-            <div className="create-foot">
-              <button className="primary large" disabled={busy}>
-                {busy ? 'Reading the store…' : 'Build my returns portal'}
-              </button>
-              <span className="muted small">Uses only your public storefront. Nothing goes live until you publish.</span>
-            </div>
-          </form>
-        </div>
-
-        <aside className="hero-sample" aria-label="Example of what Returnsmith produces">
-          <div className="sample-head">
-            <span className="sample-dot" />
-            <span>Example workspace</span>
-          </div>
-          <div className="sample-body">
-            <div className="bubble merchant">Free returns for members, 5 € for everyone else. Sale items are exchange only.</div>
-            <div className="tool-step ok">
-              <span className="tool-icon" />
-              <span className="tool-name">Read the store</span>
-              <span className="tool-result">Done</span>
-            </div>
-            <div className="tool-step ok">
-              <span className="tool-icon" />
-              <span className="tool-name">Saved the policy</span>
-              <span className="tool-result">Saved as version 1</span>
-            </div>
-            <div className="tool-step ok">
-              <span className="tool-icon" />
-              <span className="tool-name">Ran the proof</span>
-              <span className="tool-result">11 passed</span>
-            </div>
-            <div className="sample-quote">
-              <div className="sample-quote-head">
-                <span>Return quote · Order #1003</span>
-                <span className="badge green">Checked</span>
-              </div>
-              <div className="row small">
-                <span>Throw Blanket · Refund</span>
-                <span>$258.00</span>
-              </div>
-              <div className="row small">
-                <span>Return fee, non-member</span>
-                <span>−$5.00</span>
-              </div>
-              <div className="sample-total">
-                <span>Refund</span>
-                <strong>$253.00</strong>
-              </div>
-              <span className="muted small">Paid when the carrier scans the parcel.</span>
-            </div>
-          </div>
-        </aside>
-      </section>
-
-      <section className="steps-strip">
-        {STEPS.map((step, index) => (
-          <div key={step.title} className="step">
-            <span className="step-number">{String(index + 1).padStart(2, '0')}</span>
-            <h3>{step.title}</h3>
-            <p>{step.text}</p>
-          </div>
-        ))}
-      </section>
-
-      {stores.length > 0 && (
-        <section className="portals" id="portals">
-          <div className="portals-head">
-            <h2>Your portals</h2>
-            <span className="muted small">{stores.length} {stores.length === 1 ? 'store' : 'stores'}</span>
-          </div>
-          <div className="portal-table">
-            {stores.map((store) => (
-              <div key={store.id} className="portal-row">
-                <Link to={`/stores/${store.id}`} className="portal-row-main">
-                  <span className="store-avatar" style={{ background: store.brand.color, color: inkOn(store.brand.color) }}>
-                    {store.brand.name.charAt(0).toUpperCase()}
+              <p className="help">
+                Start from an example:{' '}
+                {EXAMPLES.map((example, index) => (
+                  <span key={example.label}>
+                    {index > 0 && ' · '}
+                    <button type="button" className="text-link" onClick={() => setPrompt(example.text)}>
+                      {example.label}
+                    </button>
                   </span>
-                  <span className="portal-row-name">
-                    <strong>{store.brand.name}</strong>
-                    <span className="muted small">{hostname(store.url)}</span>
-                  </span>
-                  <span className="muted small portal-row-versions">
-                    {store.versions.length} {store.versions.length === 1 ? 'version' : 'versions'}
-                  </span>
-                  <span className={`badge ${store.publishedVersion ? 'green' : 'grey'}`}>
-                    {store.publishedVersion ? `v${store.publishedVersion} live` : 'Draft'}
-                  </span>
-                </Link>
-                <a className="portal-row-open" href={`/s/${store.slug}`} target="_blank" rel="noreferrer">
-                  Portal ↗
-                </a>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+                ))}
+              </p>
+            </div>
+          </section>
 
-      <footer className="home-foot muted small">Returnsmith · Policies are proved before they go live.</footer>
+          {error && <div className="notice critical">{error}</div>}
+
+          <div className="page-actions">
+            <span className="help">Nothing goes live until you publish.</span>
+            <button className="primary" disabled={busy}>
+              {busy ? 'Reading the store…' : 'Create portal'}
+            </button>
+          </div>
+        </form>
+
+        {stores.length > 0 && (
+          <section className="card flush">
+            <div className="card-head">
+              <h2 className="card-title">Your portals</h2>
+              <span className="help">{stores.length}</span>
+            </div>
+            <ul className="resource-list">
+              {stores.map((store) => (
+                <li key={store.id}>
+                  <Link to={`/stores/${store.id}`} className="resource-item">
+                    <span className="store-avatar" style={{ background: store.brand.color, color: inkOn(store.brand.color) }}>
+                      {store.brand.name.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="resource-text">
+                      <strong>{store.brand.name}</strong>
+                      <span>{hostname(store.url)}</span>
+                    </span>
+                    <span className={`badge ${store.publishedVersion ? 'green' : 'grey'}`}>
+                      {store.publishedVersion ? 'Live' : 'Draft'}
+                    </span>
+                  </Link>
+                  <a className="resource-action" href={`/s/${store.slug}`} target="_blank" rel="noreferrer">
+                    View portal
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </main>
     </div>
   );
 };
