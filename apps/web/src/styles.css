@@ -98,6 +98,8 @@ button.link { border: none; background: none; padding: 0; color: var(--muted); m
   color: var(--l-ink);
   min-height: 100vh;
 }
+.landing { --serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-family: var(--serif); }
+.landing .translate, .landing .story-visual, .landing .bento-visual { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 .landing .mono { font-family: var(--mono); font-size: 0.92em; }
 .l-wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
@@ -267,21 +269,32 @@ button.link { border: none; background: none; padding: 0; color: var(--muted); m
 .prompt-status { margin: 18px 0 0; font-size: 14px; color: var(--l-sub); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* how it works: steps + one stage */
-.how { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 32px; align-items: stretch; }
-.how-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.how-step { position: relative; display: flex; gap: 16px; width: 100%; padding: 18px 20px; border-radius: 14px; border: 1px solid transparent; background: none; text-align: left; white-space: normal; overflow: hidden; color: var(--l-ink); }
-.how-step:hover { background: #fff; }
-.how-step.on { background: #fff; border-color: var(--l-line); box-shadow: 0 10px 28px -22px rgba(16, 40, 30, 0.45); }
-.how-n { font-family: var(--mono); font-size: 12px; font-weight: 600; color: #a3ada8; padding-top: 2px; }
-.how-step.on .how-n { color: var(--l-green); }
-.how-copy { display: flex; flex-direction: column; gap: 4px; }
-.how-copy strong { font-size: 16px; font-weight: 620; letter-spacing: -0.01em; }
-.how-copy span { font-size: 14px; line-height: 1.55; color: var(--l-sub); }
-.how-step:not(.on) .how-copy span { display: none; }
-.how-progress { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--l-green); transform-origin: left; animation: how-progress linear both; }
-@keyframes how-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.how-stage { display: grid; place-items: center; min-height: 380px; padding: 32px; border-radius: 20px; border: 1px solid var(--l-line); background-color: var(--l-soft); background-image: radial-gradient(#cfe3d8 1px, transparent 1.3px); background-size: 14px 14px; animation: morph-in 0.45s cubic-bezier(0.23, 1, 0.32, 1) both; }
+
+/* how it works: a pinned story stage, one screen of scrolling per step */
+.story { position: relative; margin: 0; }
+.story-stage { position: sticky; top: 60px; height: calc(100vh - 60px); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.story-inner { width: 100%; max-width: 980px; padding: 0 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.story-kicker { font-family: var(--mono); font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--l-green); }
+.story-title { max-width: 20ch; margin: 14px 0 22px; font-family: var(--serif); font-size: 46px; line-height: 1.1; font-weight: 400; letter-spacing: -0.02em; color: var(--l-ink); animation: story-in 0.55s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.story-steps { display: flex; gap: 6px; margin-bottom: 28px; }
+.story-steps button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--l-line); background: #fff; font-size: 14px; color: var(--l-sub); transition: color 0.2s, border-color 0.2s, background-color 0.2s; }
+.story-steps button i { width: 7px; height: 7px; border-radius: 50%; background: #d3dbd6; transition: background-color 0.2s; }
+.story-steps button.done i { background: #9ed4b8; }
+.story-steps button.on { color: var(--l-ink); border-color: var(--l-green); background: var(--l-soft); }
+.story-steps button.on i { background: var(--l-green); }
+.story-anchor { width: 100%; max-width: 720px; display: flex; flex-direction: column; align-items: center; gap: 18px; animation: story-in 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.05s both; }
+.story-bar { width: 100%; padding: 12px 16px; text-align: left; background: #fff; border: 1px solid var(--l-line); border-radius: 18px; box-shadow: 0 18px 40px -28px rgba(16, 40, 30, 0.35); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.story-bar-row { display: flex; align-items: center; gap: 10px; font-size: 16px; color: var(--l-ink); }
+.story-bar-row svg { width: 16px; height: 16px; flex-shrink: 0; fill: var(--l-green); }
+.story-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.story-chips span { padding: 3px 10px; border-radius: 999px; background: var(--l-page); border: 1px solid #e6ebe7; font-size: 12.5px; color: var(--l-sub); }
+.story-visual { width: 100%; display: grid; place-items: center; text-align: left; }
+.story-visual .mock-window { max-width: 460px; }
+@keyframes story-in { 0% { opacity: 0; transform: translateY(14px); } 100% { opacity: 1; transform: none; } }
+.story-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 48px; }
+.story-list li { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.story-list h3 { margin: 0; font-family: var(--serif); font-size: 26px; line-height: 1.2; font-weight: 400; letter-spacing: -0.01em; }
+.story-list .story-visual { place-items: start; }
 
 /* what it does: bento of capabilities */
 .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
@@ -816,9 +829,7 @@ button.link { border: none; background: none; padding: 0; color: var(--muted); m
 @media (max-width: 960px) {
   .l-hero { min-height: auto; padding: 56px 0 64px; }
   .l-hero h1 { font-size: 44px; }
-  .how { grid-template-columns: 1fr; }
-  .how-stage { min-height: 300px; padding: 20px; }
-  .l-close h2 { font-size: 30px; }
+  .l-close h2 { font-size: 32px; }
   .l-links a:not(:last-child) { display: none; }
   .translate { grid-template-columns: 1fr; padding: 24px; gap: 16px; }
   .translate-words p { font-size: 20px; }
@@ -826,6 +837,8 @@ button.link { border: none; background: none; padding: 0; color: var(--muted); m
 }
 
 @media (max-width: 560px) {
+  .l-section-head h2 { font-size: 32px; }
+  .l-section-head h2::before { height: 26px; }
   .l-hero h1 { font-size: 36px; }
   .prompt-store input { width: 120px; }
   .bento { grid-template-columns: 1fr; }
@@ -837,8 +850,6 @@ button.link { border: none; background: none; padding: 0; color: var(--muted); m
   .bp-steps li { font-size: 12.5px; flex-direction: column; align-items: flex-start; gap: 6px; }
   .bp-footer-inner { flex-wrap: wrap; }
   .bp-powered { margin-left: 0; }
-  .l-section-head h2 { font-size: 32px; }
-  .l-section-head h2::before { height: 26px; }
   .l-cta { width: 100%; }
   .l-section-head h2 { font-size: 26px; }
 }

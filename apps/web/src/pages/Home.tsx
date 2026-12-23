@@ -31,10 +31,34 @@ const EXAMPLES = [
 ];
 
 const STEPS = [
-  { Illo: DescribeMock, title: 'Describe your rules', text: 'Paste your store and write how returns should work, the way you would tell a new hire.' },
-  { Illo: BuildMock, title: 'An agent builds the policy', text: 'It reads your catalogue, asks only what changes the money, and saves a versioned policy.' },
-  { Illo: ProveMock, title: 'A verifier proves it', text: 'A second agent that never sees the policy writes test returns from your words. Every one must pass to the cent.' },
-  { Illo: ReturnMock, title: 'Money follows the parcel', text: 'Shoppers return in a portal in your brand. Refunds are released at the moment your policy says.' },
+  {
+    label: 'Describe',
+    title: "Describe your returns, the way you'd tell a new hire.",
+    bar: 'Returns are free for members and $5 for everyone else. 30 days…',
+    chips: ['maple-and-moss.com', '248 products read', 'Logo, colours, fonts'],
+    Illo: DescribeMock,
+  },
+  {
+    label: 'Build',
+    title: 'An agent turns your words into a versioned policy.',
+    bar: 'Building your policy',
+    chips: ['5 rules', 'Asks only when money is unclear', 'Saved as version 2'],
+    Illo: BuildMock,
+  },
+  {
+    label: 'Prove',
+    title: 'A second agent proves every refund to the cent.',
+    bar: 'Testing it against your own words',
+    chips: ['Never sees the policy', '12 test returns', 'Exact to the cent'],
+    Illo: ProveMock,
+  },
+  {
+    label: 'Go live',
+    title: 'Shoppers return in your brand. Money follows the parcel.',
+    bar: 'Version 2 is live',
+    chips: ['Your logo and fonts', 'Refund at carrier scan', 'Roll back any time'],
+    Illo: ReturnMock,
+  },
 ];
 
 const CAPABILITIES = [
@@ -44,51 +68,134 @@ const CAPABILITIES = [
   { Mini: BrandMini, title: 'Looks like your store', text: 'Your logo, colours and fonts are read from your storefront, so shoppers never feel they have left your brand.' },
 ];
 
-const STEP_MS = 6000;
-
 const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Four steps on the left, one stage on the right; advances on its own until the visitor picks a step. */
+/** Pinned scrolling only where it reads well: wide screens, motion allowed. */
+const useStoryMode = () => {
+  const query = '(min-width: 861px) and (prefers-reduced-motion: no-preference)';
+  const [sticky, setSticky] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setSticky(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return sticky;
+};
+
+const StoryBar = ({ step }: { step: (typeof STEPS)[number] }) => (
+  <div className="story-bar">
+    <div className="story-bar-row">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
+      </svg>
+      <span>{step.bar}</span>
+    </div>
+    <div className="story-chips">
+      {step.chips.map((chip) => (
+        <span key={chip}>{chip}</span>
+      ))}
+    </div>
+  </div>
+);
+
+/**
+ * How it works, told like a story: one stage stays pinned while each screen of
+ * scrolling moves it to the next step. Narrow screens and reduced motion get a
+ * plain list of the same steps.
+ */
 const HowItWorks = () => {
+  const sticky = useStoryMode();
+  const wrapRef = useRef<HTMLElement>(null);
   const [active, setActive] = useState(0);
-  const [auto, setAuto] = useState(() => !prefersReducedMotion());
 
   useEffect(() => {
-    if (!auto) return;
-    const id = window.setTimeout(() => setActive((i) => (i + 1) % STEPS.length), STEP_MS);
-    return () => window.clearTimeout(id);
-  }, [active, auto]);
+    if (!sticky) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const el = wrapRef.current;
+      if (!el) return;
+      const travel = el.offsetHeight - window.innerHeight;
+      const progress = travel > 0 ? Math.min(1, Math.max(0, -el.getBoundingClientRect().top / travel)) : 0;
+      setActive(Math.min(STEPS.length - 1, Math.floor(progress * STEPS.length)));
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [sticky]);
 
-  const { Illo } = STEPS[active];
+  const goTo = (index: number) => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const travel = el.offsetHeight - window.innerHeight;
+    const top = el.getBoundingClientRect().top + window.scrollY + (travel * (index + 0.5)) / STEPS.length;
+    window.scrollTo({ top, behavior: 'smooth' });
+  };
 
+  if (!sticky) {
+    return (
+      <section className="l-section" id="how">
+        <div className="l-wrap">
+          <div className="l-section-head">
+            <h2>How it works</h2>
+            <p>Four steps, and you only do the first one.</p>
+          </div>
+          <ol className="story-list">
+            {STEPS.map((step, index) => (
+              <li key={step.label}>
+                <span className="story-kicker">
+                  {String(index + 1).padStart(2, '0')} · {step.label}
+                </span>
+                <h3>{step.title}</h3>
+                <StoryBar step={step} />
+                <div className="story-visual">
+                  <step.Illo />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    );
+  }
+
+  const step = STEPS[active];
   return (
-    <div className="how">
-      <ol className="how-steps">
-        {STEPS.map((step, index) => (
-          <li key={step.title}>
-            <button
-              type="button"
-              className={`how-step ${index === active ? 'on' : ''}`}
-              aria-current={index === active}
-              onClick={() => {
-                setActive(index);
-                setAuto(false);
-              }}
-            >
-              <span className="how-n">{String(index + 1).padStart(2, '0')}</span>
-              <span className="how-copy">
-                <strong>{step.title}</strong>
-                <span>{step.text}</span>
-              </span>
-              {index === active && auto && <i className="how-progress" style={{ animationDuration: `${STEP_MS}ms` }} key={active} />}
-            </button>
-          </li>
-        ))}
-      </ol>
-      <div className="how-stage" key={active}>
-        <Illo />
+    <section className="story" id="how" ref={wrapRef} style={{ height: `${STEPS.length * 100 + 30}vh` }}>
+      <div className="story-stage">
+        <div className="story-inner">
+          <span className="story-kicker">
+            How it works · {String(active + 1).padStart(2, '0')} / {String(STEPS.length).padStart(2, '0')}
+          </span>
+          <h2 className="story-title" key={`t-${active}`}>
+            {step.title}
+          </h2>
+          <nav className="story-steps" aria-label="Steps">
+            {STEPS.map((s, index) => (
+              <button key={s.label} type="button" className={index === active ? 'on' : index < active ? 'done' : ''} onClick={() => goTo(index)}>
+                <i />
+                {s.label}
+              </button>
+            ))}
+          </nav>
+          <div className="story-anchor" key={`a-${active}`}>
+            <StoryBar step={step} />
+            <div className="story-visual">
+              <step.Illo />
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -246,15 +353,7 @@ export const Home = () => {
         </section>
       )}
 
-      <section className="l-section" id="how">
-        <div className="l-wrap">
-          <div className="l-section-head">
-            <h2>How it works</h2>
-            <p>Four steps, and you only do the first one.</p>
-          </div>
-          <HowItWorks />
-        </div>
-      </section>
+      <HowItWorks />
 
       <section className="l-section" id="what">
         <div className="l-wrap">
