@@ -1,47 +1,151 @@
-import type { Rule, Store } from '@shared/types';
-import { label, money } from '../lib/format';
+import type { Condition, Rule, Store } from '@shared/types';
+import { label, money, time } from '../lib/format';
 
-const effectText = (rule: Rule, currency: string) =>
-  ({
-    deny: 'Not returnable',
-    exchange_only: 'Exchange only',
-    fee: `${money(rule.fee ?? 0, currency)} per ${rule.feePer ?? 'return'}`,
-    window: `${rule.windowDays} days`,
-  })[rule.effect];
+const FIELD_LABELS: Record<Condition['field'], string> = {
+  'customer.tags': 'customer tag',
+  'item.onSale': 'on sale',
+  'item.productType': 'product type',
+  'item.price': 'item price',
+  'order.daysSinceDelivery': 'days since delivery',
+  'request.resolution': 'asks for',
+  'request.reason': 'reason',
+};
+
+const OP_LABELS: Record<Condition['op'], string> = {
+  eq: 'is',
+  neq: 'is not',
+  gt: 'over',
+  lt: 'under',
+  includes: 'is',
+  excludes: 'is not',
+};
+
+const conditionText = (c: Condition) =>
+  c.field === 'item.onSale' ? (c.value === 'true' ? 'item on sale' : 'item full price') : `${FIELD_LABELS[c.field]} ${OP_LABELS[c.op]} ${label(c.value)}`;
+
+const EFFECTS: Record<Rule['effect'], { tone: string; text: (rule: Rule, currency: string) => string }> = {
+  deny: { tone: 'red', text: () => 'Not returnable' },
+  exchange_only: { tone: 'amber', text: () => 'Exchange only' },
+  fee: { tone: 'blue', text: (rule, currency) => `${money(rule.fee ?? 0, currency)} per ${rule.feePer ?? 'return'}` },
+  window: { tone: 'green', text: (rule) => `${rule.windowDays} days` },
+};
+
+const WHEN: Record<string, string> = {
+  on_request: 'As soon as it is requested',
+  carrier_scan: 'At the carrier scan',
+  warehouse_delivery: 'When it reaches the warehouse',
+};
 
 export const PolicyPanel = ({ store, version, onPublish }: { store: Store; version: number; onPublish: () => void }) => {
   const current = store.versions.find((v) => v.number === version);
-  if (!current) return <div className="empty">The agent is drafting your first policy…</div>;
+  if (!current) {
+    return (
+      <div className="pane-empty">
+        <span className="pane-empty-dot" />
+        The agent is drafting your first policy…
+      </div>
+    );
+  }
+
   const { policy, proof } = current;
   const live = store.publishedVersion === current.number;
+  const total = proof ? proof.results.length : 0;
 
   return (
-    <div className="panel-body">
-      <div className="panel-head">
+    <div className="pane">
+      <header className="pane-head">
         <div>
-          <h3>Version {current.number}</h3>
-          <span className={`badge ${live ? 'green' : 'grey'}`}>{live ? 'Live' : 'Draft'}</span>
-          {proof && <span className={`badge ${proof.failed ? 'red' : 'green'}`}>{proof.failed ? `${proof.failed} failing` : `All ${proof.passed} checks pass`}</span>}
+          <div className="pane-title">
+            <h2>Version {current.number}</h2>
+            <span className={`pill ${live ? 'green' : 'grey'}`}>{live ? 'Live' : 'Draft'}</span>
+          </div>
+          <p className="pane-sub">
+            Saved {time(current.createdAt)}
+            <span className="sep">·</span>
+            {proof ? (
+              <span className={proof.failed ? 'bad' : 'good'}>{proof.failed ? `${proof.failed} of ${total} checks failing` : `All ${total} checks pass`}</span>
+            ) : (
+              'Not proved yet'
+            )}
+          </p>
         </div>
-        {!live && (
-          <button className="primary" disabled={!proof || proof.failed > 0} onClick={onPublish}>
+        {live ? (
+          <a className="btn-outline" href={`/s/${store.slug}`} target="_blank" rel="noreferrer">
+            View in portal ↗
+          </a>
+        ) : (
+          <button className="btn-primary" disabled={!proof || proof.failed > 0} onClick={onPublish}>
             Publish v{current.number}
           </button>
         )}
-      </div>
-      <ul className="plain">{policy.summary.map((line, i) => <li key={i}>{line}</li>)}</ul>
-      <div className="facts">
-        <div><span>Window</span>{policy.windowDays} days</div>
-        <div><span>Options</span>{policy.resolutions.map(label).join(', ')}</div>
-        <div><span>Money moves</span>{label(policy.refundOn)}</div>
-      </div>
-      {policy.rules.length > 0 && <h4>Rules</h4>}
-      {policy.rules.map((rule) => (
-        <div key={rule.id} className="rule">
-          <span>{rule.description}</span>
-          <span className="chip">{effectText(rule, store.currency)}</span>
+      </header>
+
+      <div className="stat-row">
+        <div className="stat-tile">
+          <span>Return window</span>
+          <strong>
+            {policy.windowDays}
+            <small> days</small>
+          </strong>
         </div>
-      ))}
+        <div className="stat-tile">
+          <span>Shoppers can choose</span>
+          <div className="stat-chips">
+            {policy.resolutions.map((r) => (
+              <em key={r}>{label(r)}</em>
+            ))}
+          </div>
+        </div>
+        <div className="stat-tile">
+          <span>Money moves</span>
+          <strong className="small">{WHEN[policy.refundOn] ?? label(policy.refundOn)}</strong>
+        </div>
+      </div>
+
+      <section className="card-block">
+        <h3>What shoppers see</h3>
+        <ul className="checklist">
+          {policy.summary.map((line, i) => (
+            <li key={i}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6.5 12.5l3.5 3.5 7.5-8" />
+              </svg>
+              {line}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card-block flush">
+        <div className="card-block-head">
+          <h3>Rules</h3>
+          <span>{policy.rules.length}</span>
+        </div>
+        {policy.rules.length === 0 ? (
+          <p className="card-block-empty">No special rules. The window and options above apply to everything.</p>
+        ) : (
+          policy.rules.map((rule) => {
+            const effect = EFFECTS[rule.effect];
+            return (
+              <div key={rule.id} className="rule-row">
+                <span className={`rule-bar ${effect.tone}`} />
+                <div className="rule-main">
+                  <p>{rule.description}</p>
+                  {rule.when.length > 0 && (
+                    <div className="rule-when">
+                      <span>When</span>
+                      {rule.when.map((c, i) => (
+                        <code key={i}>{conditionText(c)}</code>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <span className={`pill ${effect.tone}`}>{effect.text(rule, store.currency)}</span>
+              </div>
+            );
+          })
+        )}
+      </section>
     </div>
   );
 };

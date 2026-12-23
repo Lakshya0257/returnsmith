@@ -53,15 +53,21 @@ export const Workspace = () => {
   return (
     <div className="workspace">
       <header className="topbar">
-        <Link to="/" className="brand-link">
-          <div className="logo-mark small">R</div>
+        <Link to="/" className="topbar-home" aria-label="All portals">
+          <span className="l-mark">R</span>
         </Link>
-        {store.brand.logoUrl ? <img src={store.brand.logoUrl} alt="" className="store-logo" /> : null}
-        <strong>{store.brand.name}</strong>
-        <span className="muted">{new URL(store.url).hostname}</span>
+        <span className="topbar-sep">/</span>
+        <span className="topbar-store">
+          <span className="topbar-avatar" style={{ background: store.brand.color }}>
+            {store.brand.logoUrl ? <img src={store.brand.logoUrl} alt="" /> : store.brand.name.charAt(0).toUpperCase()}
+          </span>
+          <strong>{store.brand.name}</strong>
+          <code>{new URL(store.url).hostname.replace(/^www\./, '')}</code>
+        </span>
         <div className="spacer" />
-        {running && <span className="badge amber">Agent working</span>}
-        <a className="button" href={`/s/${store.slug}`} target="_blank" rel="noreferrer">
+        {running && <span className="working-pill">Agent working</span>}
+        {store.publishedVersion && <span className="pill green">v{store.publishedVersion} live</span>}
+        <a className="btn-outline" href={`/s/${store.slug}`} target="_blank" rel="noreferrer">
           Open returns portal ↗
         </a>
       </header>
@@ -76,13 +82,22 @@ export const Workspace = () => {
         <Chat turns={turns} running={running} raw={raw} onSend={send} />
         <div className="panel">
           <div className="tabs">
-            <button className={tab === 'policy' ? 'active' : ''} onClick={() => setTab('policy')}>Policy</button>
-            <button className={tab === 'proof' ? 'active' : ''} onClick={() => setTab('proof')}>
-              Proof {selected?.proof ? `(${selected.proof.passed}/${selected.proof.results.length})` : ''}
-            </button>
+            <div className="segmented-tabs" role="tablist">
+              <button role="tab" aria-selected={tab === 'policy'} className={tab === 'policy' ? 'active' : ''} onClick={() => setTab('policy')}>
+                Policy
+              </button>
+              <button role="tab" aria-selected={tab === 'proof'} className={tab === 'proof' ? 'active' : ''} onClick={() => setTab('proof')}>
+                Proof
+                {selected?.proof && (
+                  <span className={`tab-count ${selected.proof.failed ? 'bad' : ''}`}>
+                    {selected.proof.passed}/{selected.proof.results.length}
+                  </span>
+                )}
+              </button>
+            </div>
             <div className="spacer" />
             {store.versions.length > 0 && (
-              <select value={selected?.number} onChange={(e) => setVersion(Number(e.target.value))}>
+              <select className="version-select" value={selected?.number} onChange={(e) => setVersion(Number(e.target.value))}>
                 {[...store.versions].reverse().map((v) => (
                   <option key={v.number} value={v.number}>
                     v{v.number}
