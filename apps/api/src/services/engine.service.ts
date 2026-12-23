@@ -1,4 +1,4 @@
-import { round, sum } from '@/utils/money';
+import { fromCents, toCents } from '@/utils/money';
 import type { Condition, Fee, LineQuote, Policy, Reason, Resolution, ReturnQuote, Rule } from '@shared/types';
 
 export interface QuoteLine {
@@ -83,22 +83,25 @@ const quoteReturn = (policy: Policy, ctx: QuoteContext): ReturnQuote => {
   const lines = ctx.lines.map((line) => quoteLine(policy, ctx, line));
   const eligible = ctx.lines.filter((_, i) => !lines[i].blockedReason);
 
-  const fees: Fee[] = rules(policy, 'fee').flatMap((rule) => {
+  // Everything below is integer cents; amounts only become decimals on the way out.
+  const feeCents = rules(policy, 'fee').flatMap((rule) => {
     const hit = eligible.filter((line) => matches(rule, ctx, line));
     if (!hit.length || !rule.fee) return [];
-    const amount = rule.feePer === 'item' ? round(rule.fee * hit.reduce((count, l) => count + l.quantity, 0)) : rule.fee;
-    return [{ label: rule.description, amount }];
+    const unit = toCents(rule.fee);
+    const cents = rule.feePer === 'item' ? unit * hit.reduce((count, l) => count + l.quantity, 0) : unit;
+    return [{ label: rule.description, cents }];
   });
 
-  const refundable = sum(eligible.filter((l) => l.resolution === 'refund').map((l) => l.amount));
-  const totalFees = sum(fees.map((f) => f.amount));
+  const refundableCents = eligible.filter((l) => l.resolution === 'refund').reduce((total, l) => total + toCents(l.amount), 0);
+  const totalFeeCents = feeCents.reduce((total, f) => total + f.cents, 0);
+  const fees: Fee[] = feeCents.map((f) => ({ label: f.label, amount: fromCents(f.cents) }));
 
   return {
     eligible: lines.length > 0 && lines.every((l) => !l.blockedReason),
-    lines,
+    lines: lines.map((l) => ({ ...l, amount: fromCents(toCents(l.amount)) })),
     fees,
-    refund: round(Math.max(0, refundable - totalFees)),
-    charge: round(Math.max(0, totalFees - refundable)),
+    refund: fromCents(Math.max(0, refundableCents - totalFeeCents)),
+    charge: fromCents(Math.max(0, totalFeeCents - refundableCents)),
     refundOn: policy.refundOn,
   };
 };

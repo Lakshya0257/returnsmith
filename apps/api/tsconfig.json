@@ -13,5 +13,5 @@
       "@shared/*": ["../../packages/shared/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

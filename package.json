@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "start": "pnpm --filter @returnsmith/api start",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test"
   }
 }

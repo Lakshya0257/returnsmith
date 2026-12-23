@@ -1,6 +1,6 @@
 import type { Outcome, Policy, ProofReport, Scenario, ScenarioResult } from '@shared/types';
 import { engineService } from '@/services/engine.service';
-import { round } from '@/utils/money';
+import { times, toCents } from '@/utils/money';
 
 export const proofService = () => {
   const outcomeOf = (policy: Policy, s: Scenario): Outcome => {
@@ -13,7 +13,7 @@ export const proofService = () => {
           title: s.item.title,
           quantity: s.item.quantity,
           price: s.item.price,
-          amount: round(s.item.price * s.item.quantity),
+          amount: times(s.item.price, s.item.quantity),
           onSale: s.item.onSale,
           productType: s.item.productType,
           resolution: s.resolution,
@@ -26,9 +26,10 @@ export const proofService = () => {
       : { eligible: false, refund: 0, charge: 0 };
   };
 
+  // Compared in whole cents: a test passes only if every amount matches to the cent.
   const matches = (expected: Outcome, actual: Outcome) =>
     expected.eligible === actual.eligible &&
-    (!expected.eligible || (round(expected.refund) === actual.refund && round(expected.charge) === actual.charge));
+    (!expected.eligible || (toCents(expected.refund) === toCents(actual.refund) && toCents(expected.charge) === toCents(actual.charge)));
 
   const runProof = (policy: Policy, suite: Array<{ scenario: Scenario; origin: ScenarioResult['origin'] }>): ProofReport => {
     const results = suite.map(({ scenario, origin }) => {
