@@ -1,4 +1,4 @@
-import type { PolicyVersion, StoreBranding } from "@returnsmith/shared";
+import type { PolicyVersion, StoreBranding, TestCase } from "@returnsmith/shared";
 import {
   Column,
   CreateDateColumn,
@@ -36,6 +36,10 @@ export class Store {
   /** The version shoppers are quoted against; null until one is saved. */
   @Column({ type: "integer", nullable: true })
   activePolicyVersion: number | null;
+
+  /** Test returns written by the verifier, across all policy versions. */
+  @Column({ type: "jsonb", default: [] })
+  testCases: TestCase[];
 
   @CreateDateColumn({ type: "timestamptz" })
   createdAt: Date;

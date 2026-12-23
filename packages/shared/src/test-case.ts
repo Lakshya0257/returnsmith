@@ -22,3 +22,18 @@ export interface TestResult {
   /** ISO timestamp. */
   ranAt: string;
 }
+
+/** A made-up return the verifier writes from the merchant's words. */
+export interface TestCase {
+  id: string;
+  /** The policy version this case was written against. */
+  policyVersion: number;
+  /** The merchant sentence this case checks. */
+  sourceQuote: string;
+  scenario: TestScenario;
+  expected: TestExpectation;
+  /** Latest run through the money engine; absent until run. */
+  result?: TestResult;
+  /** ISO timestamp. */
+  createdAt: string;
+}
