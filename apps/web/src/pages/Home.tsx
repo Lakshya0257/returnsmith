@@ -96,7 +96,7 @@ export const Home = () => {
   const navigate = useNavigate();
   const [stores, setStores] = useState<Store[]>([]);
   const [url, setUrl] = useState('');
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(EXAMPLES[0].text);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
