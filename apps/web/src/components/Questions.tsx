@@ -24,12 +24,15 @@ type Answer = string | string[];
 
 const isAnswered = (answer: Answer | undefined) => (Array.isArray(answer) ? answer.length > 0 : !!answer?.trim());
 
-const answerText = (answer: Answer | undefined) =>
-  isAnswered(answer) ? (Array.isArray(answer) ? answer.join(', ') : answer!.trim()) : 'No preference, use your judgement';
+const answerText = (question: AgentQuestion, answer: Answer | undefined) => {
+  if (isAnswered(answer)) return Array.isArray(answer) ? answer.join(', ') : answer!.trim();
+  // A skipped free-text question means "nothing to add"; a skipped choice leaves it to the agent.
+  return question.type === 'text' ? 'Left empty' : 'No preference, use your judgement';
+};
 
 /** The message the agent receives: every question with its answer. */
 const composeAnswers = (questions: AgentQuestion[], answers: Record<number, Answer>) =>
-  ['Here are my answers:', ...questions.map((q, i) => `${i + 1}. ${q.question}\n   → ${answerText(answers[i])}`)].join('\n');
+  ['Here are my answers:', ...questions.map((q, i) => `${i + 1}. ${q.question}\n   → ${answerText(q, answers[i])}`)].join('\n');
 
 interface Props {
   questions: AgentQuestion[];
